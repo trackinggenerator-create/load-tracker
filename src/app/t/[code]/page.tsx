@@ -12,7 +12,8 @@ export const maxDuration = 60;
 export async function generateMetadata({ params }: PageProps<"/t/[code]">): Promise<Metadata> {
   const { code } = await params;
   const found = await getPublicLoad(code);
-  return { title: found ? `Load ${found.load.loadNumber} tracking` : "Tracking link not found" };
+  // Customer-facing: no "Broker Tools" in the tab title.
+  return { title: { absolute: found ? `Load ${found.load.loadNumber} tracking` : "Tracking link not found" } };
 }
 
 async function Tracker({ params }: { params: Promise<{ code: string }> }) {

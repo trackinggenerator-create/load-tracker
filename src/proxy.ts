@@ -26,7 +26,7 @@ export async function proxy(request: NextRequest) {
   });
 
   const { data } = await supabase.auth.getClaims();
-  const brokerPage = ["/loads", "/customers"].some((p) => request.nextUrl.pathname.startsWith(p));
+  const brokerPage = ["/loads", "/customers", "/positioning"].some((p) => request.nextUrl.pathname.startsWith(p));
   if (!data?.claims?.sub && brokerPage) {
     const login = request.nextUrl.clone();
     login.pathname = "/login";

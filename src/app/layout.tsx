@@ -7,7 +7,7 @@ const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl()),
-  title: { default: "Load Tracking", template: "%s | Load Tracking" },
+  title: { default: "Broker Tools", template: "%s | Broker Tools" },
   // Tracking pages are private links: keep them out of search engines.
   robots: { index: false, follow: false },
 };

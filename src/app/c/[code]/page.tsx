@@ -9,7 +9,8 @@ import { CustomerTracker } from "./customer-tracker";
 
 // Up to a few tracking-link reads, one after another, after the page is sent.
 export const maxDuration = 60;
-export const metadata: Metadata = { title: "Your shipments" };
+// Customer-facing: no "Broker Tools" in the tab title.
+export const metadata: Metadata = { title: { absolute: "Your shipments" } };
 
 const NOTE = "Delivered loads stay listed for 24 hours.";
 

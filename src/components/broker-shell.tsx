@@ -21,9 +21,10 @@ async function Who() {
 const tabs = [
   { href: "/loads", label: "My loads", key: "loads" },
   { href: "/customers", label: "My customers", key: "customers" },
+  { href: "/positioning", label: "Truck positioning", key: "positioning" },
 ] as const;
 
-/** Header, log out and the My loads / My customers tabs shared by the broker pages. */
+/** Header, log out and the section tabs (My loads, My customers, Truck positioning) shared by the broker pages. */
 export function BrokerShell({ active, children }: { active: (typeof tabs)[number]["key"]; children: ReactNode }) {
   return (
     <>
@@ -52,7 +53,8 @@ export function BrokerShell({ active, children }: { active: (typeof tabs)[number
         </div>
       </header>
       <main className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-4 py-5">
-        <nav aria-label="Sections" className="flex gap-6 border-b border-line">
+        {/* Smaller on phones so all three tabs fit; scrolls sideways if a screen is narrower still. */}
+        <nav aria-label="Sections" className="flex gap-4 overflow-x-auto overflow-y-hidden border-b border-line whitespace-nowrap sm:gap-6">
           {tabs.map((t) => {
             const on = t.key === active;
             return (
@@ -60,7 +62,7 @@ export function BrokerShell({ active, children }: { active: (typeof tabs)[number
                 key={t.key}
                 href={t.href}
                 aria-current={on ? "page" : undefined}
-                className={`-mb-px flex min-h-12 items-center border-b-[3px] text-[20px] font-black no-underline ${
+                className={`-mb-px flex min-h-12 flex-none items-center border-b-[3px] text-[15px] font-black no-underline sm:text-[20px] ${
                   on ? "border-accent text-fg" : "border-transparent text-muted hover:text-fg"
                 }`}
               >
