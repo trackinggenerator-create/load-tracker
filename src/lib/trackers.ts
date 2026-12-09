@@ -221,13 +221,16 @@ async function readMonarch(page: Page, link: string): Promise<TrackingReading> {
   // Never in the future (clock differences of a few seconds).
   const ageMs = Math.max(0, Date.now() - at);
 
-  const mph = v.speed?.match(/(\d+(?:\.\d+)?)\s*mph/i);
+  // Speed: the details say "Speed: 0 mph"; the short field can say "72 mph W" or "Idle stop for 1 hour".
+  const mphText = details.match(/Speed:\s*(\d+(?:\.\d+)?)\s*mph/i)?.[1] ?? v.speed?.match(/(\d+(?:\.\d+)?)\s*mph/i)?.[1];
+  const mph = mphText != null ? [mphText, mphText] : /idle|stop|park/i.test(v.speed ?? "") ? ["0", "0"] : null;
   return {
     lat: v.lat as number,
     lng: v.lon as number,
     heading: typeof v.heading === "number" ? Math.round(v.heading) : null,
     speedMph: mph ? Math.round(Number(mph[1])) : null,
-    address: v.address?.trim() || null,
+    // Monarch sometimes leaves the street blank: ", Carlisle, PA 17013".
+    address: v.address?.replace(/^[\s,]+/, "").trim() || null,
     positionAt: new Date(Date.now() - ageMs).toISOString(),
     destination: null,
   };

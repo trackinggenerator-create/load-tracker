@@ -32,7 +32,9 @@ export async function cleanTruckList(text: string): Promise<CleanResult> {
   await requireUser();
   const all = await withOnlineLookups(parseTruckList(text.slice(0, 20_000)));
   const places = all.filter((p) => p.label || p.hasState);
-  return { text: places.map((p) => p.label ?? tidy(p.input)).join("\n"), places, removed: all.length - places.length };
+  // Details like "53 ft reefer" stay on the line after the town: "Memphis, TN - 53 ft reefer".
+  const line = (p: Place) => (p.label ? (p.extra ? `${p.label} - ${p.extra}` : p.label) : tidy(p.input));
+  return { text: places.map(line).join("\n"), places, removed: all.length - places.length };
 }
 
 /** For a town that wasn't found: still drop numbers and stray symbols ("4 Big Cabin, ok 2" → "Big Cabin, OK"). */
@@ -49,14 +51,29 @@ function tidy(line: string): string {
 export type TruckMiles = Place & { miles: number | null; straight: number | null };
 export type MilesResult =
   | { ok: false; error: string }
-  | { ok: true; pickup: Place; trucks: TruckMiles[]; kind: "driving" | "straight"; note?: string };
+  | {
+      ok: true;
+      pickup: Place;
+      /** The delivery city and the loaded miles from pickup to it, when one was entered. */
+      delivery: (Place & { loadedMiles: number | null }) | null;
+      trucks: TruckMiles[];
+      kind: "driving" | "straight";
+      note?: string;
+    };
 
-/** Miles from every truck on the list to the pickup city, closest first. */
-export async function truckMiles(pickupText: string, listText: string): Promise<MilesResult> {
+/** Miles from every truck on the list to the pickup city (closest first), plus loaded miles to delivery. */
+export async function truckMiles(pickupText: string, listText: string, deliveryText = ""): Promise<MilesResult> {
   await requireUser();
   if (!pickupText.trim()) return { ok: false, error: "Enter the pickup city, like Dallas, TX." };
   const [pickup] = await withOnlineLookups([parsePlace(pickupText.slice(0, 200))]);
   if (pickup.lat == null || pickup.lng == null) return { ok: false, error: `Couldn't find the pickup city "${pickupText.trim()}". Check the spelling and state.` };
+  let deliveryPlace: Place | null = null;
+  if (deliveryText.trim()) {
+    [deliveryPlace] = await withOnlineLookups([parsePlace(deliveryText.slice(0, 200))]);
+    if (deliveryPlace.lat == null || deliveryPlace.lng == null) {
+      return { ok: false, error: `Couldn't find the delivery city "${deliveryText.trim()}". Check the spelling and state.` };
+    }
+  }
   const places = await withOnlineLookups(parseTruckList(listText.slice(0, 20_000)));
   if (places.length === 0) return { ok: false, error: "Paste the truck list first: one City, ST per line." };
 
@@ -78,6 +95,21 @@ export async function truckMiles(pickupText: string, listText: string): Promise<
     note = "Straight-line miles. Driving miles turn on once the OpenRouteService key is added.";
   }
 
+  // Loaded miles: pickup → delivery, the same for every truck.
+  let delivery: (Place & { loadedMiles: number | null }) | null = null;
+  if (deliveryPlace?.lat != null && deliveryPlace.lng != null) {
+    const to = { lat: deliveryPlace.lat, lng: deliveryPlace.lng };
+    let loaded: number | null = null;
+    if (driving) {
+      try {
+        loaded = (await drivingMiles(to, [from]))[0];
+      } catch (e) {
+        console.error("Loaded miles failed", e);
+      }
+    }
+    delivery = { ...deliveryPlace, loadedMiles: Math.round(loaded ?? straightMiles(from, to)) };
+  }
+
   const trucks: TruckMiles[] = places.map((p) => {
     if (p.lat == null || p.lng == null) return { ...p, miles: null, straight: null };
     const straight = Math.round(straightMiles(from, { lat: p.lat, lng: p.lng }));
@@ -86,5 +118,5 @@ export async function truckMiles(pickupText: string, listText: string): Promise<
   });
   // Closest first; ones without miles at the bottom, in the order they were pasted.
   trucks.sort((a, b) => (a.miles ?? Infinity) - (b.miles ?? Infinity));
-  return { ok: true, pickup, trucks, kind: driving ? "driving" : "straight", note };
+  return { ok: true, pickup, delivery, trucks, kind: driving ? "driving" : "straight", note };
 }

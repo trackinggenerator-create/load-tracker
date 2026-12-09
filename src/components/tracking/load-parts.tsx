@@ -20,6 +20,7 @@ export function direction(heading: number | null): string {
 /** "In transit" / "Stopped" / "Delivered"…, with the matching chip colors. */
 export function statusOf(load: PublicLoad): { label: string; chip: string } {
   if (load.status === "delivered") return { label: "Delivered", chip: "bg-ok-bg text-ok" };
+  if (load.status === "arrived") return { label: "Arrived", chip: "bg-ok-bg text-ok" };
   if (load.status === "expired") return { label: "Tracking ended", chip: "bg-surface-2 text-muted" };
   if (!load.position) return { label: "Locating truck…", chip: "bg-surface-2 text-muted" };
   return load.position.moving ? { label: "In transit", chip: "bg-ok-bg text-ok" } : { label: "Stopped", chip: "bg-warn-bg text-warn" };
@@ -44,7 +45,7 @@ export function shortPlace(address: string | null): string | null {
 /** Map plus the current-location card for one load. */
 export function LocationDetails({ load, framed = true }: { load: PublicLoad; framed?: boolean }) {
   const p = load.position;
-  if (load.status !== "active") return null;
+  if (load.status !== "active" && load.status !== "arrived") return null;
   if (!p) {
     return (
       <p className={`${framed ? ui.card : ""} p-6 text-center text-[14px] text-muted`}>
@@ -56,12 +57,22 @@ export function LocationDetails({ load, framed = true }: { load: PublicLoad; fra
     <>
       <TruckMap position={p} destination={load.destination} />
       <section className={`${framed ? ui.card : ""} flex flex-col gap-1 ${framed ? "p-4" : "px-1"}`}>
-        <span className="text-[12px] font-bold tracking-wide text-muted uppercase">Current location</span>
+        <span className="text-[12px] font-bold tracking-wide text-muted uppercase">
+          {load.status === "arrived" ? "Arrived at delivery" : "Current location"}
+        </span>
         <span className="text-[17px] font-bold">{p.address ?? `${p.lat.toFixed(4)}, ${p.lng.toFixed(4)}`}</span>
         <span className="text-[14px] text-muted">
-          {p.moving ? `Moving${p.heading != null ? " " + direction(p.heading) : ""}` : "Stopped"} · Updated <TimeAgo iso={p.at} />
+          {load.status === "arrived" && load.arrivedAt ? (
+            <>
+              Arrived <TimeAgo iso={load.arrivedAt} />
+            </>
+          ) : (
+            <>
+              {p.moving ? `Moving${p.heading != null ? " " + direction(p.heading) : ""}` : "Stopped"} · Updated <TimeAgo iso={p.at} />
+            </>
+          )}
         </span>
-        {load.destination?.address && (
+        {load.status === "active" && load.destination?.address && (
           <span className="mt-2 text-[14px]">
             <span className="text-muted">Heading to </span>
             <span className="font-semibold">{load.destination.name || load.destination.address}</span>

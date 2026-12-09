@@ -69,9 +69,15 @@ export async function updateLoad(id: string, _prev: EditState, form: FormData): 
 
   // Row Level Security only lets brokers read and change their own loads.
   const supabase = await createSupabaseServerClient();
-  const { data: before } = await supabase.from("loads").select("samsara_url").eq("id", id).maybeSingle<{ samsara_url: string }>();
+  const { data: before } = await supabase
+    .from("loads")
+    .select("samsara_url, delivery")
+    .eq("id", id)
+    .maybeSingle<{ samsara_url: string; delivery: string | null }>();
   if (!before) return { status: "error", message: "That load wasn't found." };
   const linkChanged = before.samsara_url !== link;
+  // A new delivery city: find its map point again on the next read (for auto Arrived).
+  const deliveryChanged = (before.delivery ?? "") !== values.delivery;
   let customer: Awaited<ReturnType<typeof resolveCustomer>>;
   try {
     customer = await resolveCustomer(supabase, values.customer_name);
@@ -96,6 +102,7 @@ export async function updateLoad(id: string, _prev: EditState, form: FormData): 
       ...(linkChanged
         ? { last_lat: null, last_lng: null, last_heading: null, last_speed_mph: null, last_address: null, last_position_at: null, last_error: null }
         : {}),
+      ...(deliveryChanged ? { delivery_lat: null, delivery_lng: null } : {}),
     })
     .eq("id", id);
   if (error) {
@@ -185,9 +192,17 @@ export async function refreshNow(id: string): Promise<{ error?: string }> {
 export async function setDelivered(id: string, delivered: boolean) {
   const supabase = await ownLoad(id);
   if (!supabase) return;
+  // "Track again" / "Not arrived yet" also clears an automatic arrival, and holds off marking it
+  // Arrived again until the truck moves (or 12 hours pass): see checkArrival in src/lib/tracking.ts.
   const update = delivered
     ? { status: "delivered", delivered_at: new Date().toISOString() }
-    : { status: "active", delivered_at: null, expires_at: new Date(Date.now() + 14 * 24 * 3600 * 1000).toISOString() };
+    : {
+        status: "active",
+        delivered_at: null,
+        arrived_at: null,
+        arrival_snoozed_until: new Date(Date.now() + 12 * 3600 * 1000).toISOString(),
+        expires_at: new Date(Date.now() + 14 * 24 * 3600 * 1000).toISOString(),
+      };
   await supabase.from("loads").update(update).eq("id", id);
   refresh();
 }

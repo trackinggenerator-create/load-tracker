@@ -4,7 +4,7 @@ import { requireUser } from "@/lib/auth";
 import { formatDay } from "@/lib/dates";
 import { linkOrigin } from "@/lib/origin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { nextCheckAt } from "@/lib/tracking";
+import { closeOutArrived, nextCheckAt } from "@/lib/tracking";
 import { BrokerShell } from "@/components/broker-shell";
 import { TimeAgo } from "@/components/time-ago";
 import { ui } from "@/components/ui";
@@ -38,11 +38,12 @@ type Row = {
   last_position_at: string | null;
   last_checked_at: string | null;
   last_error: string | null;
+  arrived_at: string | null;
 };
 
 /** The page renders per request (it reads the login cookie), so checking the clock here is fine. */
 function isExpired(row: Row) {
-  return row.status === "active" && new Date(row.expires_at).getTime() < Date.now();
+  return row.status === "active" && !row.arrived_at && new Date(row.expires_at).getTime() < Date.now();
 }
 
 /** When this load's next automatic location read is due (never in the past). */
@@ -55,7 +56,9 @@ function Status({ row }: { row: Row }) {
   const [label, cls] =
     row.status === "delivered"
       ? ["Delivered", "bg-surface-2 text-muted"]
-      : expired
+      : row.arrived_at
+        ? ["Arrived", "bg-ok-bg text-ok"]
+        : expired
         ? ["Link expired", "bg-warn-bg text-warn"]
         : row.last_error
           ? ["Needs attention", "bg-bad-bg text-bad"]
@@ -111,16 +114,24 @@ function LoadCard({ row, origin }: { row: Row; origin: string }) {
               <>
                 <p className="font-semibold">{row.last_address ?? "Location found"}</p>
                 <p className="text-[13px] text-muted">
-                  {row.last_speed_mph != null && row.last_speed_mph > 2 ? `Moving, ${row.last_speed_mph} mph` : "Stopped"} · GPS{" "}
-                  <TimeAgo iso={row.last_position_at} />
+                  {row.arrived_at ? (
+                    <>
+                      Arrived at delivery <TimeAgo iso={row.arrived_at} /> · leaves the customer page 24 hours after arriving
+                    </>
+                  ) : (
+                    <>
+                      {row.last_speed_mph != null && row.last_speed_mph > 2 ? `Moving, ${row.last_speed_mph} mph` : "Stopped"} · GPS{" "}
+                      <TimeAgo iso={row.last_position_at} />
+                    </>
+                  )}
                 </p>
               </>
             ) : (
               <p className="text-muted">No location yet.</p>
             )}
-            {row.last_error && <p className="mt-1 text-[13px] font-semibold text-bad">{row.last_error}</p>}
+            {row.last_error && !row.arrived_at && <p className="mt-1 text-[13px] font-semibold text-bad">{row.last_error}</p>}
           </div>
-          {!isExpired(row) && <LoadUpdate id={row.id} code={row.share_code} nextUpdateAt={nextUpdateIso(row)} />}
+          {!isExpired(row) && !row.arrived_at && <LoadUpdate id={row.id} code={row.share_code} nextUpdateAt={nextUpdateIso(row)} />}
         </div>
       )}
 
@@ -132,6 +143,12 @@ function LoadCard({ row, origin }: { row: Row; origin: string }) {
         <form action={setDelivered.bind(null, row.id, active)}>
           <button type="submit" className={ui.secondary}>{active ? "Mark delivered" : "Track again"}</button>
         </form>
+        {active && row.arrived_at && (
+          // Arrived too early (e.g. parked near the delivery city overnight): go back to tracking.
+          <form action={setDelivered.bind(null, row.id, false)}>
+            <button type="submit" className={ui.secondary}>Not arrived yet</button>
+          </form>
+        )}
         <EditLoad
           // Saved changes give it a new key, which closes the form and refills it with the new details.
           key={`${row.load_number}|${row.trailer_number}|${row.carrier_name}|${row.customer_name}|${row.pickup}|${row.delivery}|${row.delivery_date}|${row.samsara_url}`}
@@ -145,11 +162,12 @@ function LoadCard({ row, origin }: { row: Row; origin: string }) {
 
 async function LoadList() {
   await requireUser();
+  await closeOutArrived(); // arrived more than 24 hours ago → Delivered
   const supabase = await createSupabaseServerClient();
   const { data } = await supabase
     .from("loads")
     .select(
-      "id, load_number, trailer_number, customer_id, customer_name, carrier_name, samsara_url, pickup, delivery, delivery_date, share_code, status, expires_at, last_address, last_speed_mph, last_position_at, last_checked_at, last_error",
+      "id, load_number, trailer_number, customer_id, customer_name, carrier_name, samsara_url, pickup, delivery, delivery_date, share_code, status, expires_at, last_address, last_speed_mph, last_position_at, last_checked_at, last_error, arrived_at",
     )
     .order("status", { ascending: true })
     .order("created_at", { ascending: false })

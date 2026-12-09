@@ -1,6 +1,8 @@
 import "server-only";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { readTrackingLink, TrackingLinkError } from "@/lib/trackers";
+import { findTown, straightMiles } from "@/lib/miles";
+import { parsePlace } from "@/lib/truck-list";
 
 /**
  * The tracking link is read again a random 5 to 10 minutes after the last read, and only while someone has a
@@ -38,7 +40,9 @@ export type PublicLoad = {
   delivery: string | null;
   /** The day it's due to deliver, like "2026-11-22", if the broker set one. */
   deliveryDate: string | null;
-  status: "active" | "delivered" | "expired";
+  /** "arrived": the truck stopped at the delivery city (shown for 24 hours, then it closes out as delivered). */
+  status: "active" | "arrived" | "delivered" | "expired";
+  arrivedAt: string | null;
   position: { lat: number; lng: number; heading: number | null; moving: boolean; address: string | null; at: string } | null;
   destination: { name: string | null; address: string | null; lat: number | null; lng: number | null } | null;
   checkedAt: string | null;
@@ -73,15 +77,19 @@ type LoadRow = {
   dest_lat: number | null;
   dest_lng: number | null;
   last_checked_at: string | null;
+  arrived_at: string | null;
 };
 
 const COLUMNS =
-  "id, owner_id, share_code, delivered_at, delivery_date, load_number, trailer_number, pickup, delivery, samsara_url, status, expires_at, last_lat, last_lng, last_heading, last_speed_mph, last_address, last_position_at, dest_name, dest_address, dest_lat, dest_lng, last_checked_at";
+  "id, owner_id, share_code, delivered_at, delivery_date, load_number, trailer_number, pickup, delivery, samsara_url, status, expires_at, last_lat, last_lng, last_heading, last_speed_mph, last_address, last_position_at, dest_name, dest_address, dest_lat, dest_lng, last_checked_at, arrived_at";
 
 function toPublic(row: LoadRow): PublicLoad {
-  const expired = row.status === "active" && new Date(row.expires_at).getTime() < Date.now();
-  const status = expired ? "expired" : row.status;
+  const arrived = row.status === "active" && Boolean(row.arrived_at);
+  const expired = row.status === "active" && !arrived && new Date(row.expires_at).getTime() < Date.now();
+  const status = arrived ? "arrived" : expired ? "expired" : row.status;
   const live = status === "active";
+  // While tracking or just arrived, the customer sees where the truck is; once delivered or expired, not.
+  const showWhere = live || arrived;
   return {
     key: row.share_code,
     loadNumber: row.load_number,
@@ -90,9 +98,9 @@ function toPublic(row: LoadRow): PublicLoad {
     delivery: row.delivery,
     deliveryDate: row.delivery_date,
     status,
-    // Once delivered or expired, the customer no longer sees where the truck is.
+    arrivedAt: arrived ? row.arrived_at : null,
     position:
-      live && row.last_lat != null && row.last_lng != null && row.last_position_at
+      showWhere && row.last_lat != null && row.last_lng != null && row.last_position_at
         ? {
             lat: row.last_lat,
             lng: row.last_lng,
@@ -104,7 +112,7 @@ function toPublic(row: LoadRow): PublicLoad {
           }
         : null,
     destination:
-      live && (row.dest_name || row.dest_address)
+      showWhere && (row.dest_name || row.dest_address)
         ? { name: row.dest_name, address: row.dest_address, lat: row.dest_lat, lng: row.dest_lng }
         : null,
     checkedAt: row.last_checked_at,
@@ -118,9 +126,38 @@ export function isStale(id: string, checkedAt: string | null): boolean {
   return Date.now() >= nextCheckAt(id, checkedAt);
 }
 
+/** A truck stopped within this many miles of the delivery city counts as arrived. */
+const ARRIVAL_RADIUS_MI = 15;
+/** At or under this speed the truck counts as stopped (so passing through on the highway doesn't count). */
+const STOPPED_MPH = 5;
+/** Arrived loads stay on customer pages this long, then close out as delivered. */
+const ARRIVED_SHOWN_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Loads that arrived more than 24 hours ago become Delivered: they drop off customer pages and
+ * stay in My loads. Runs whenever loads are looked up, so no scheduled job is needed.
+ */
+export async function closeOutArrived(): Promise<void> {
+  const db = createSupabaseAdminClient();
+  const cutoff = new Date(Date.now() - ARRIVED_SHOWN_MS).toISOString();
+  const { data } = await db
+    .from("loads")
+    .select("id, arrived_at")
+    .eq("status", "active")
+    .not("arrived_at", "is", null)
+    .lt("arrived_at", cutoff)
+    .limit(200)
+    .returns<{ id: string; arrived_at: string }[]>();
+  for (const r of data ?? []) {
+    // Delivered as of the arrival time, so it's already past the 24-hour customer window.
+    await db.from("loads").update({ status: "delivered", delivered_at: r.arrived_at }).eq("id", r.id).eq("status", "active");
+  }
+}
+
 /** Looks up a load by its customer link code. Returns null for codes that don't exist. */
 export async function getPublicLoad(code: string): Promise<{ id: string; ownerId: string; load: PublicLoad; stale: boolean } | null> {
   if (!/^[A-Za-z0-9_-]{8,32}$/.test(code)) return null;
+  await closeOutArrived();
   const db = createSupabaseAdminClient();
   const { data } = await db.from("loads").select(COLUMNS).eq("share_code", code).maybeSingle<LoadRow>();
   if (!data) return null;
@@ -140,6 +177,7 @@ const MAX_READS_PER_VISIT = 4;
  */
 export async function getPublicCustomer(code: string): Promise<{ ownerId: string; loads: PublicLoad[]; staleIds: string[] } | null> {
   if (!/^[A-Za-z0-9_-]{8,32}$/.test(code)) return null;
+  await closeOutArrived();
   const db = createSupabaseAdminClient();
   const { data: customer } = await db.from("customers").select("id, owner_id").eq("share_code", code).maybeSingle<{ id: string; owner_id: string }>();
   if (!customer) return null;
@@ -156,10 +194,11 @@ export async function getPublicCustomer(code: string): Promise<{ ownerId: string
   const rows = data ?? [];
 
   const loads = rows.map(toPublic).filter((l) => l.status !== "expired");
-  // Tracking first (in the order they were added), delivered at the bottom.
-  loads.sort((a, b) => Number(a.status === "delivered") - Number(b.status === "delivered"));
+  // Tracking first, then arrived, then delivered (each in the order they were added).
+  const order = { active: 0, arrived: 1, delivered: 2, expired: 3 } as const;
+  loads.sort((a, b) => order[a.status] - order[b.status]);
   const staleIds = rows
-    .filter((r) => r.status === "active" && new Date(r.expires_at).getTime() >= Date.now() && isStale(r.id, r.last_checked_at))
+    .filter((r) => r.status === "active" && !r.arrived_at && new Date(r.expires_at).getTime() >= Date.now() && isStale(r.id, r.last_checked_at))
     .map((r) => r.id)
     .slice(0, MAX_READS_PER_VISIT);
   return { ownerId: customer.owner_id, loads, staleIds };
@@ -183,7 +222,8 @@ export async function refreshLoad(
 ): Promise<{ ok: boolean; error?: string; skipped?: boolean }> {
   const db = createSupabaseAdminClient();
   const now = new Date().toISOString();
-  let claim = db.from("loads").update({ last_checked_at: now }).eq("id", id).eq("status", "active");
+  // Arrived loads aren't read any more: the truck is where it's going.
+  let claim = db.from("loads").update({ last_checked_at: now }).eq("id", id).eq("status", "active").is("arrived_at", null);
   if (cooldownMs != null) {
     const cutoff = new Date(Date.now() - cooldownMs).toISOString();
     claim = claim.or(`last_checked_at.is.null,last_checked_at.lt."${cutoff}"`);
@@ -193,11 +233,20 @@ export async function refreshLoad(
     // Only claim it if nobody else has checked it since we looked.
     claim = current.last_checked_at ? claim.eq("last_checked_at", current.last_checked_at) : claim.is("last_checked_at", null);
   }
-  const { data: claimed } = await claim.select("samsara_url").maybeSingle<{ samsara_url: string }>();
+  const { data: claimed } = await claim
+    .select("samsara_url, delivery, delivery_lat, delivery_lng, arrival_snoozed_until")
+    .maybeSingle<{
+      samsara_url: string;
+      delivery: string | null;
+      delivery_lat: number | null;
+      delivery_lng: number | null;
+      arrival_snoozed_until: string | null;
+    }>();
   if (!claimed) return { ok: true, skipped: true }; // Read moments ago, or no longer active.
 
   try {
     const r = await readTrackingLink(claimed.samsara_url);
+    const arrival = await checkArrival(claimed, r);
     await db
       .from("loads")
       .update({
@@ -213,6 +262,7 @@ export async function refreshLoad(
         dest_lng: r.destination?.lng ?? null,
         last_checked_at: new Date().toISOString(),
         last_error: null,
+        ...arrival,
       })
       .eq("id", id);
     return { ok: true };
@@ -222,6 +272,34 @@ export async function refreshLoad(
     await db.from("loads").update({ last_error: message }).eq("id", id);
     return { ok: false, error: message };
   }
+}
+
+/**
+ * After a read: is the truck stopped near the delivery city? Finds (and remembers) the delivery
+ * city's map point from the Delivery field the first time. Returns the columns to save.
+ */
+async function checkArrival(
+  load: { delivery: string | null; delivery_lat: number | null; delivery_lng: number | null; arrival_snoozed_until: string | null },
+  reading: { lat: number; lng: number; speedMph: number | null },
+): Promise<{ delivery_lat?: number; delivery_lng?: number; arrived_at?: string; arrival_snoozed_until?: null }> {
+  const out: { delivery_lat?: number; delivery_lng?: number; arrived_at?: string; arrival_snoozed_until?: null } = {};
+  const stopped = reading.speedMph != null && reading.speedMph <= STOPPED_MPH;
+  // After "Not arrived yet": wait until the truck moves (or the hold runs out) before checking again.
+  const snoozed = load.arrival_snoozed_until != null && new Date(load.arrival_snoozed_until).getTime() > Date.now();
+  if (snoozed && !stopped) out.arrival_snoozed_until = null;
+  if (snoozed && stopped) return out;
+  let dest = load.delivery_lat != null && load.delivery_lng != null ? { lat: load.delivery_lat, lng: load.delivery_lng } : null;
+  if (!dest && load.delivery?.trim()) {
+    const p = parsePlace(load.delivery);
+    const found = p.lat != null && p.lng != null ? { lat: p.lat, lng: p.lng } : await findTown(load.delivery);
+    if (found) {
+      dest = { lat: found.lat, lng: found.lng };
+      out.delivery_lat = found.lat;
+      out.delivery_lng = found.lng;
+    }
+  }
+  if (dest && stopped && straightMiles(dest, reading) <= ARRIVAL_RADIUS_MI) out.arrived_at = new Date().toISOString();
+  return out;
 }
 
 /**

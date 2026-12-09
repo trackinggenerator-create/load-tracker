@@ -23,6 +23,8 @@ export type Place = {
   note?: string;
   /** The line names a state somewhere ("Big Cabin, OK"), so even if the town wasn't found it's probably a real place. */
   hasState?: boolean;
+  /** Details kept from the line besides the town: "53 ft reefer", "empty 12/8". */
+  extra?: string;
 };
 
 const STATES: Record<string, string> = {
@@ -91,11 +93,11 @@ function distance(a: string, b: string, max: number): number {
 const allowedTypos = (s: string) => (s.length <= 3 ? 0 : s.length <= 7 ? 1 : 2);
 
 /** Finds the town in a state from the words before the state ("truck 12 atlanta" → Atlanta). */
-function matchInState(words: string[], state: string): { city: City; fixed: boolean } | null {
+function matchInState(words: string[], state: string): { city: City; fixed: boolean; used: number } | null {
   // Exact first, longest name first ("west palm beach" before "palm beach" before "beach").
   for (let n = Math.min(4, words.length); n >= 1; n--) {
     const hit = EXACT.get(`${normalizeName(words.slice(-n).join(" "))}|${state}`);
-    if (hit) return { city: hit, fixed: false };
+    if (hit) return { city: hit, fixed: false, used: n };
   }
   // Then spelling fixes, among that state's towns.
   const towns = BY_STATE.get(state) ?? [];
@@ -108,7 +110,7 @@ function matchInState(words: string[], state: string): { city: City; fixed: bool
       const d = distance(guess, town.norm, max);
       if (d <= max && (!best || d < best.d || (d === best.d && town.pop > best.city.pop))) best = { city: town, d };
     }
-    if (best) return { city: best.city, fixed: true };
+    if (best) return { city: best.city, fixed: true, used: n };
   }
   return null;
 }
@@ -118,28 +120,45 @@ function matchInState(words: string[], state: string): { city: City; fixed: bool
  * commas aside). Two-letter codes count when written in capitals ("GA") or right after a comma
  * (", ga"), so ordinary words like "in" or "me" aren't mistaken for Indiana or Maine.
  */
-function stateSpots(tokens: string[]): { words: string[]; spots: { start: number; code: string }[] } {
+function stateSpots(tokens: string[]): { words: string[]; spots: { start: number; len: number; code: string }[] } {
   const words: string[] = [];
-  const spots: { start: number; code: string }[] = [];
+  const spots: { start: number; len: number; code: string }[] = [];
   tokens.forEach((t, i) => {
     if (t === ",") return;
     const at = words.length;
     words.push(t);
     if (/^[A-Za-z]{2}$/.test(t) && STATES[t.toUpperCase()] && (t === t.toUpperCase() || tokens[i - 1] === ",")) {
-      spots.push({ start: at, code: t.toUpperCase() });
+      spots.push({ start: at, len: 1, code: t.toUpperCase() });
     }
   });
   for (let i = 0; i < words.length; i++) {
     for (const len of [3, 2, 1]) {
       const code = STATE_BY_NAME.get(words.slice(i, i + len).join(" ").toLowerCase());
       if (code) {
-        spots.push({ start: i, code });
+        spots.push({ start: i, len, code });
         break;
       }
     }
   }
   spots.sort((a, b) => a.start - b.start);
   return { words, spots };
+}
+
+/**
+ * What's left on the line once the town and state are taken out, kept as a note:
+ * "#7 - Ft Worth, Tx (empty 12/8)" → "#7 - empty 12/8", "Laredo TX 53 ft reefer" → "53 ft reefer".
+ * Leftovers with no letters (counts like "143", zip codes) are dropped.
+ */
+function extraOf(input: string, used: string[]): string | undefined {
+  if (used.length === 0) return undefined;
+  const pattern = used.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("[^A-Za-z]{0,6}");
+  const rest = input
+    .replace(new RegExp(pattern, "i"), " ")
+    .replace(/[()[\]{}]/g, " ")
+    .replace(/\s+/g, " ")
+    .replace(/^[\s,;:|/\-–—.]+|[\s,;:|/\-–—.]+$/g, "")
+    .trim();
+  return /[A-Za-z]/.test(rest) ? rest.slice(0, 80) : undefined;
 }
 
 /** Reads one line of a truck list. */
@@ -177,14 +196,17 @@ export function parsePlace(input: string): Place {
         lng: m.city.lng,
         status: m.fixed ? "fixed" : "ok",
         note: m.fixed ? "Spelling corrected" : undefined,
+        extra: extraOf(input, [...before.slice(-m.used), ...words.slice(spot.start, spot.start + spot.len)]),
       };
     }
   }
 
-  // A lowercase state code at the very end still counts: "montgomery al".
-  const last = words[words.length - 1];
-  if (words.length > 1 && /^[A-Za-z]{2}$/.test(last) && STATES[last.toUpperCase()]) {
-    const m = matchInState(words.slice(0, -1), last.toUpperCase());
+  // A lowercase state code still counts when a real town sits right before it: "montgomery al 48ft".
+  for (let i = 1; i < words.length; i++) {
+    const w = words[i];
+    if (!/^[A-Za-z]{2}$/.test(w) || !STATES[w.toUpperCase()]) continue;
+    const before = words.slice(0, i);
+    const m = matchInState(before, w.toUpperCase());
     if (m) {
       return {
         input,
@@ -193,15 +215,19 @@ export function parsePlace(input: string): Place {
         lng: m.city.lng,
         status: m.fixed ? "fixed" : "ok",
         note: m.fixed ? "Spelling corrected" : undefined,
+        extra: extraOf(input, [...before.slice(-m.used), w]),
       };
     }
   }
 
-  // No state written (or none matched): try the town name alone and take the biggest one.
+  // No state written (or none matched): look for a town name anywhere on the line ("Springfield flatbed")
+  // and take the biggest town of that name. Longer names first, then the earliest.
   const tail = spots.length ? words.slice(0, spots[0].start) : words;
   for (let n = Math.min(4, tail.length); n >= 1; n--) {
-    const towns = BY_NAME.get(normalizeName(tail.slice(-n).join(" ")));
-    if (towns?.length) {
+    for (let start = 0; start + n <= tail.length; start++) {
+      const part = tail.slice(start, start + n);
+      const towns = BY_NAME.get(normalizeName(part.join(" ")));
+      if (!towns?.length) continue;
       const top = [...towns].sort((a, b) => b.pop - a.pop)[0];
       return {
         input,
@@ -210,6 +236,7 @@ export function parsePlace(input: string): Place {
         lng: top.lng,
         status: "guessed",
         note: towns.length > 1 ? `No state given: picked ${top.state} (biggest of ${towns.length})` : "No state given",
+        extra: extraOf(input, part),
       };
     }
   }

@@ -18,6 +18,7 @@ async function Preview({ searchParams }: { searchParams: Promise<{ link?: string
   const load: PublicLoad = {
     key: "preview",
     deliveredAt: null,
+    arrivedAt: null,
     loadNumber: "4518823",
     trailerNumber: "53112",
     pickup: "Dallas, TX",

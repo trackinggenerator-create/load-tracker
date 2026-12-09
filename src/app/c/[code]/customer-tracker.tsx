@@ -67,7 +67,9 @@ export function CustomerTracker({ code, initial }: { code: string; initial: Publ
     });
 
   const pins: FleetPin[] = loads.flatMap((l, i) =>
-    l.status === "active" && l.position ? [{ key: l.key, number: i + 1, label: `Load ${l.loadNumber}`, position: l.position }] : [],
+    (l.status === "active" || l.status === "arrived") && l.position
+      ? [{ key: l.key, number: i + 1, label: `Load ${l.loadNumber}`, position: l.position }]
+      : [],
   );
 
   // "2 in transit · 1 stopped · 1 delivered"
@@ -120,7 +122,7 @@ export function CustomerTracker({ code, initial }: { code: string; initial: Publ
         <ul className="flex flex-col gap-3">
           {loads.map((l, i) => {
             const isOpen = open.has(l.key);
-            const canOpen = l.status === "active";
+            const canOpen = l.status === "active" || l.status === "arrived";
             const place = shortPlace(l.position?.address ?? null);
             return (
               <li key={l.key} id={`load-${l.key}`} className={`${ui.card} scroll-mt-4 overflow-hidden`}>
@@ -133,7 +135,7 @@ export function CustomerTracker({ code, initial }: { code: string; initial: Publ
                 >
                   <span
                     className={`grid h-7 w-7 flex-none place-items-center rounded-full text-[13px] font-extrabold ${
-                      l.status === "active" ? "bg-accent text-on-accent" : "bg-surface-2 text-muted"
+                      canOpen ? "bg-accent text-on-accent" : "bg-surface-2 text-muted"
                     }`}
                   >
                     {i + 1}
@@ -148,7 +150,11 @@ export function CustomerTracker({ code, initial }: { code: string; initial: Publ
                         l.trailerNumber && `Trailer ${l.trailerNumber}`,
                         l.status === "delivered"
                           ? l.delivery && `Delivered to ${l.delivery}`
-                          : place && `Near ${place}`,
+                          : l.status === "arrived"
+                            ? l.delivery
+                              ? `At ${l.delivery}`
+                              : place && `At ${place}`
+                            : place && `Near ${place}`,
                         l.status === "active" && l.deliveryDate && `Delivery ${formatDay(l.deliveryDate)}`,
                       ]
                         .filter(Boolean)
@@ -157,6 +163,12 @@ export function CustomerTracker({ code, initial }: { code: string; initial: Publ
                         <>
                           {" · "}
                           <TimeAgo iso={l.position.at} />
+                        </>
+                      )}
+                      {l.status === "arrived" && l.arrivedAt && (
+                        <>
+                          {" · "}
+                          <TimeAgo iso={l.arrivedAt} />
                         </>
                       )}
                       {l.status === "delivered" && l.deliveredAt && (
@@ -181,7 +193,7 @@ export function CustomerTracker({ code, initial }: { code: string; initial: Publ
                 </button>
                 {isOpen && canOpen && (
                   <div className="flex flex-col gap-3 border-t border-line p-4">
-                    <UpdateBar tone="plain" push={() => push(l.key)} pushAvailableAt={l.pushAvailableAt} />
+                    {l.status === "active" && <UpdateBar tone="plain" push={() => push(l.key)} pushAvailableAt={l.pushAvailableAt} />}
                     <Route load={l} />
                     <LocationDetails load={l} framed={false} />
                   </div>
