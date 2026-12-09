@@ -9,8 +9,8 @@ const fields = [
   { name: "trailer_number", label: "Trailer #", placeholder: "e.g. 53112" },
   { name: "carrier_name", label: "Carrier", placeholder: "Only you see this, never the customer" },
   { name: "customer_name", label: "Customer", placeholder: "Pick or type. Same customer = one shared page" },
-  { name: "pickup", label: "Pickup", placeholder: "City, ST" },
-  { name: "delivery", label: "Delivery", placeholder: "City, ST" },
+  { name: "pickup", label: "Origin", placeholder: "City, ST" },
+  { name: "delivery", label: "Destination", placeholder: "City, ST" },
   { name: "delivery_date", label: "Delivery date", placeholder: "", type: "date" },
 ] as const;
 

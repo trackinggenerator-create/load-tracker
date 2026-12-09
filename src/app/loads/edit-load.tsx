@@ -21,8 +21,8 @@ const fields = [
   { name: "trailer_number", label: "Trailer #" },
   { name: "carrier_name", label: "Carrier" },
   { name: "customer_name", label: "Customer" },
-  { name: "pickup", label: "Pickup" },
-  { name: "delivery", label: "Delivery" },
+  { name: "pickup", label: "Origin" },
+  { name: "delivery", label: "Destination" },
   { name: "delivery_date", label: "Delivery date (optional)", type: "date" },
 ] as const;
 
