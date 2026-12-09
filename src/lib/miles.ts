@@ -9,7 +9,9 @@ import "server-only";
 
 export type Point = { lat: number; lng: number };
 
-const ORS = "https://api.openrouteservice.org";
+// OpenRouteService moved from api.openrouteservice.org to api.heigit.org (old address shut down Nov 2026).
+const ORS = "https://api.heigit.org/openrouteservice";
+const GEOCODE = "https://api.heigit.org/pelias/v1";
 /** Trucks per routing request (OpenRouteService allows up to 50 places per request on the free plan). */
 const BATCH = 49;
 
@@ -65,7 +67,7 @@ export async function drivingMiles(pickup: Point, trucks: Point[]): Promise<(num
 /** Looks up a small town the built-in list doesn't have ("Big Cabin, OK"). Null if not found or no key. */
 export async function findTown(text: string): Promise<{ label: string; lat: number; lng: number } | null> {
   if (!drivingMilesAvailable()) return null;
-  const url = new URL(`${ORS}/geocode/search`);
+  const url = new URL(`${GEOCODE}/search`);
   url.searchParams.set("text", text);
   url.searchParams.set("boundary.country", "US");
   url.searchParams.set("layers", "locality,localadmin,neighbourhood");
