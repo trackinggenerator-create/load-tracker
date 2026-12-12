@@ -1,0 +1,127 @@
+import { Suspense } from "react";
+import type { Metadata } from "next";
+import Link from "next/link";
+import { requireUser } from "@/lib/auth";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { refreshAlertInbox, type InboxStatus } from "@/lib/alert-inbox";
+import { AlertListingCard, type AlertRow } from "@/components/alert-listing-card";
+import { EbayShell } from "@/components/ebay-shell";
+import { TimeAgo } from "@/components/time-ago";
+import { CheckNowButton } from "@/components/check-now-button";
+import { ui } from "@/components/ui";
+import { checkAlertsNow } from "./actions";
+
+export const metadata: Metadata = { title: "Alert listings" };
+
+function Setup() {
+  return (
+    <div className={`${ui.card} flex flex-col gap-2 p-4 text-[14px]`}>
+      <p className="font-bold">The alerts inbox isn&apos;t connected yet</p>
+      <ol className="flex list-decimal flex-col gap-1.5 pl-5 text-muted">
+        <li>
+          On GovDeals and Craigslist, save the searches you want and turn on email alerts. Send them to the watcher&apos;s Gmail
+          address.
+        </li>
+        <li>Create a Gmail App Password for that address (Google Account &gt; Security &gt; 2-Step Verification &gt; App passwords).</li>
+        <li>
+          Add <code>ALERTS_GMAIL_USER</code> and <code>ALERTS_GMAIL_APP_PASSWORD</code> to <code>.env.local</code> and to Vercel
+          (Settings &gt; Environment Variables), then redeploy.
+        </li>
+      </ol>
+    </div>
+  );
+}
+
+function Status({ inbox }: { inbox: InboxStatus }) {
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex items-center justify-between gap-3">
+        <p className="min-w-0 text-[13px] text-muted">
+          Alerts inbox: {inbox.checked_at ? <>checked <TimeAgo iso={inbox.checked_at} /></> : "not checked yet"}
+          {inbox.ok && inbox.new_listings > 0 ? ` · ${inbox.new_listings} new` : ""}
+        </p>
+        <form action={checkAlertsNow}>
+          <CheckNowButton />
+        </form>
+      </div>
+      {!inbox.ok && inbox.error && (
+        <p className={ui.alert}>Couldn&apos;t read the alerts inbox on the last check: {inbox.error}. The listings below are from earlier checks.</p>
+      )}
+      {inbox.ok && inbox.unreadable > 0 && (
+        <p className="text-[13px] text-muted">
+          {inbox.unreadable} email{inbox.unreadable === 1 ? "" : "s"} from GovDeals or Craigslist on the last check had no listing
+          links that could be read (account or marketing emails, or a new alert layout).
+        </p>
+      )}
+    </div>
+  );
+}
+
+async function AlertList({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  await requireUser("ebay");
+  const inbox = await refreshAlertInbox();
+  const { show } = await searchParams;
+  const view = show === "govdeals" || show === "craigslist" || show === "parts" ? show : "all";
+
+  const supabase = await createSupabaseServerClient();
+  let query = supabase
+    .from("alert_listings")
+    .select("source, item_id, title, url, price, location, alert_name, emailed_at, first_seen, matched_parts")
+    .order("emailed_at", { ascending: false, nullsFirst: false })
+    .limit(150);
+  if (view === "govdeals" || view === "craigslist") query = query.eq("source", view);
+  if (view === "parts") query = query.neq("matched_parts", "{}");
+  const { data, error } = await query.returns<AlertRow[]>();
+  const rows = data ?? [];
+
+  const filter = (label: string, href: string, on: boolean) => (
+    <Link
+      href={href}
+      aria-current={on ? "page" : undefined}
+      className={`flex min-h-11 flex-none items-center rounded-full border px-4 text-[14px] font-semibold no-underline ${
+        on ? "border-accent bg-accent text-on-accent" : "border-line bg-surface text-fg"
+      }`}
+    >
+      {label}
+    </Link>
+  );
+
+  return (
+    <>
+      {inbox.configured ? <Status inbox={inbox} /> : <Setup />}
+      <div className="flex gap-2 overflow-x-auto">
+        {filter("All", "/ebay/alerts", view === "all")}
+        {filter("GovDeals", "/ebay/alerts?show=govdeals", view === "govdeals")}
+        {filter("Craigslist", "/ebay/alerts?show=craigslist", view === "craigslist")}
+        {filter("Part numbers", "/ebay/alerts?show=parts", view === "parts")}
+      </div>
+      {error ? (
+        <p className={ui.alert}>Couldn&apos;t load alert listings. If this is a new setup, run migration 0011 in Supabase.</p>
+      ) : rows.length === 0 ? (
+        <p className={`${ui.card} p-6 text-center text-[14px] text-muted`}>
+          {view === "parts" ? "No alert listings mention a watched part number yet." : "No alert listings yet."}
+        </p>
+      ) : (
+        <ul className="flex flex-col gap-3">
+          {rows.map((l) => (
+            <AlertListingCard key={`${l.source}:${l.item_id}`} l={l} />
+          ))}
+        </ul>
+      )}
+    </>
+  );
+}
+
+export default function AlertsPage({ searchParams }: PageProps<"/ebay/alerts">) {
+  return (
+    <EbayShell active="alerts">
+      <p className="text-[14px] text-muted">
+        Listings from the GovDeals and Craigslist alert emails sent to the watcher&apos;s Gmail, newest first. The inbox is read
+        when you open this page, at most every 15 minutes.
+      </p>
+      <Suspense fallback={<p className="text-[14px] text-muted">Reading the alerts inbox…</p>}>
+        <AlertList searchParams={searchParams} />
+      </Suspense>
+    </EbayShell>
+  );
+}

@@ -4,7 +4,8 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   // The hidden browser ships its own files; don't bundle it.
-  serverExternalPackages: ["@sparticuz/chromium", "puppeteer-core"],
+  // The alerts inbox (src/lib/alert-inbox.ts) reads Gmail over IMAP with these; plain Node packages.
+  serverExternalPackages: ["@sparticuz/chromium", "puppeteer-core", "imapflow", "mailparser"],
   // Ship the compressed Chromium files with the pages that open Samsara links (on Vercel).
   outputFileTracingIncludes: {
     "/loads": ["./node_modules/@sparticuz/chromium/bin/**"],

@@ -1,0 +1,178 @@
+/**
+ * Turns one saved-search alert email (GovDeals, Craigslist) into listings: title, link, price, location.
+ * Only emails that Gmail confirmed really came from that site are used. No network or database here
+ * (see alert-inbox.ts, which reads the Gmail inbox).
+ */
+import { htmlToText } from "@/lib/forum-feed";
+
+export type AlertSource = "govdeals" | "craigslist";
+
+export const alertSources: Record<AlertSource, { name: string; domain: string }> = {
+  govdeals: { name: "GovDeals", domain: "govdeals.com" },
+  craigslist: { name: "Craigslist", domain: "craigslist.org" },
+};
+
+export type AlertEmail = {
+  from: string;
+  subject: string;
+  date: Date | null;
+  html: string | null;
+  text: string | null;
+  /** The Authentication-Results header(s) Gmail added. */
+  authResults: string;
+};
+
+export type AlertListing = {
+  source: AlertSource;
+  item_id: string;
+  title: string;
+  url: string;
+  price: number | null;
+  location: string | null;
+  alert_name: string | null;
+  emailed_at: string | null;
+  /** Title and nearby email text, for matching part numbers. Not saved. */
+  text: string;
+};
+
+/** Which site the sender claims to be, by the From address's domain. */
+export function senderSource(from: string): AlertSource | null {
+  const domain = from.toLowerCase().match(/@([a-z0-9.-]+)>?\s*$/)?.[1];
+  if (!domain) return null;
+  for (const [key, s] of Object.entries(alertSources) as [AlertSource, (typeof alertSources)[AlertSource]][]) {
+    if (domain === s.domain || domain.endsWith(`.${s.domain}`)) return key;
+  }
+  return null;
+}
+
+/**
+ * True when Gmail's checks say the email really came from the site: DMARC passed for its domain, or a
+ * DKIM signature from its domain passed. A From address alone is easy to fake.
+ */
+export function senderVerified(authResults: string, source: AlertSource): boolean {
+  const d = alertSources[source].domain.replace(/\./g, "\\.");
+  const ofSite = `(?:[a-z0-9-]+\\.)*${d}`;
+  const dmarc = new RegExp(`dmarc=pass[^;]*header\\.from=${ofSite}(?=[\\s;)]|$)`, "i");
+  const dkim = new RegExp(`dkim=pass[^;]*header\\.(?:i=[^;\\s]*@|d=)${ofSite}(?=[\\s;)]|$)`, "i");
+  return dmarc.test(authResults) || dkim.test(authResults);
+}
+
+type Found = { source: AlertSource; item_id: string; url: string; location: string | null };
+
+/** A link to one listing on the site, or null for anything else (logos, account pages, unsubscribe). */
+export function listingLink(raw: string): Found | null {
+  let url: URL;
+  try {
+    url = new URL(raw.replace(/&amp;/g, "&").trim());
+  } catch {
+    return null;
+  }
+  if (url.protocol !== "https:" && url.protocol !== "http:") return null;
+  url.protocol = "https:";
+  const host = url.hostname.toLowerCase();
+
+  if (host.endsWith(".craigslist.org")) {
+    const id = url.pathname.match(/\/(\d{8,12})\.html$/)?.[1];
+    if (!id) return null;
+    const city = host.split(".")[0];
+    return { source: "craigslist", item_id: id, url: `https://${host}${url.pathname}`, location: city === "www" ? null : city };
+  }
+
+  if (host === "govdeals.com" || host.endsWith(".govdeals.com")) {
+    // New site: /en/asset/<item>/<account>. Old site: index.cfm?fa=Main.Item&itemid=…&acctid=…
+    const asset = url.pathname.match(/\/asset\/(\d+)\/(\d+)/);
+    const itemid = url.searchParams.get("itemid") ?? url.searchParams.get("itemID");
+    const acctid = url.searchParams.get("acctid") ?? url.searchParams.get("acctID");
+    const id = asset ? `${asset[1]}-${asset[2]}` : itemid && acctid ? `${itemid}-${acctid}` : null;
+    if (!id) return null;
+    url.hash = "";
+    for (const k of [...url.searchParams.keys()]) if (/^utm_/i.test(k)) url.searchParams.delete(k);
+    return { source: "govdeals", item_id: id, url: url.toString(), location: null };
+  }
+  return null;
+}
+
+const generic = /^(view|see|open|click|details?|more|bid|buy|here|view (item|listing|details)|see (more|details)|bid now|click here)\.?$/i;
+
+function firstPrice(s: string): number | null {
+  const m = s.match(/\$\s?(\d[\d,]*(?:\.\d{1,2})?)/);
+  if (!m) return null;
+  const n = Number(m[1].replace(/,/g, ""));
+  return Number.isFinite(n) && n < 1e9 ? n : null;
+}
+
+function nearbyLocation(source: AlertSource, s: string): string | null {
+  const head = s.slice(0, 160);
+  const m =
+    source === "craigslist"
+      ? head.match(/\(([^()$]{2,40})\)/)
+      : head.match(/\b([A-Z][A-Za-z.' -]{1,30}, [A-Z]{2})\b/) ?? head.match(/location\s*:\s*([^\n]{2,60})/i);
+  return m ? m[1].trim() : null;
+}
+
+/** Every listing in one alert email. Returns [] for emails from other senders or that fail the check. */
+export function parseAlertEmail(email: AlertEmail): AlertListing[] {
+  const source = senderSource(email.from);
+  if (!source || !senderVerified(email.authResults, source)) return [];
+
+  // Each link and the text that follows it (up to the next link), in reading order.
+  const pieces: { href: string; linkText: string; after: string }[] = [];
+  if (email.html) {
+    const hrefs: string[] = [];
+    const marked = email.html.replace(/<a\b[^>]*?href\s*=\s*["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi, (_, href: string, inner: string) => {
+      hrefs.push(href);
+      return ` \u0001${hrefs.length - 1}\u0002${inner}\u0003 `;
+    });
+    const text = htmlToText(marked);
+    for (const m of text.matchAll(/\u0001(\d+)\u0002([\s\S]*?)\u0003([^\u0001]*)/g)) {
+      pieces.push({ href: hrefs[Number(m[1])], linkText: m[2].replace(/\s+/g, " ").trim(), after: m[3].trim() });
+    }
+  }
+  if (email.text) {
+    // Plain-text alerts: the title is usually the line just above the link.
+    const lines = email.text.split(/\r?\n/);
+    lines.forEach((line, i) => {
+      for (const m of line.matchAll(/https?:\/\/[^\s<>"')\]]+/g)) {
+        const before = line.slice(0, m.index).trim() || (lines[i - 1] ?? "").trim();
+        pieces.push({ href: m[0], linkText: before, after: lines.slice(i + 1, i + 4).join("\n") });
+      }
+    });
+  }
+
+  const byId = new Map<string, AlertListing>();
+  /** Listings whose location is only the Craigslist city from the link, so text near a later link wins. */
+  const cityOnly = new Set<string>();
+  for (const p of pieces) {
+    const link = listingLink(p.href);
+    if (!link || link.source !== source) continue;
+    const title = p.linkText.length >= 4 && !generic.test(p.linkText) && !/^https?:\/\//.test(p.linkText) ? p.linkText.slice(0, 300) : "";
+    const near = `${p.linkText}\n${p.after.slice(0, 300)}`;
+    const place = nearbyLocation(source, p.after);
+    const prev = byId.get(link.item_id);
+    if (prev) {
+      // The same listing linked twice (picture, then title): keep the best of each.
+      if (title.length > prev.title.length) prev.title = title;
+      prev.price ??= firstPrice(near);
+      if (place && (prev.location == null || cityOnly.has(link.item_id))) {
+        prev.location = place;
+        cityOnly.delete(link.item_id);
+      }
+      prev.text += `\n${near}`;
+      continue;
+    }
+    if (!place && link.location) cityOnly.add(link.item_id);
+    byId.set(link.item_id, {
+      source,
+      item_id: link.item_id,
+      title,
+      url: link.url,
+      price: firstPrice(near),
+      location: place ?? link.location,
+      alert_name: email.subject ? email.subject.slice(0, 200) : null,
+      emailed_at: email.date && !Number.isNaN(email.date.getTime()) ? email.date.toISOString() : null,
+      text: near,
+    });
+  }
+  // A listing whose only links had no words gets a plain name rather than being dropped.
+  return [...byId.values()].map((l) => ({ ...l, title: l.title || `${alertSources[source].name} listing ${l.item_id}` }));
+}

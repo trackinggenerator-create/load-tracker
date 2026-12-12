@@ -46,6 +46,13 @@ customers.
   opens, at most every 15 minutes ("Check now": at most once a minute), and posts are kept 90 days. Titles
   and posts are checked against `ebay_part_numbers`. Only public RSS feeds: Reddit's feeds now need a login,
   so r/homelabsales would need Reddit's official API instead.
+- **Alerts tab** (`/ebay/alerts`, migration 0011): listings from the saved-search alert emails that GovDeals
+  and Craigslist send to the watcher's Gmail. `src/lib/alert-inbox.ts` reads Gmail's All Mail over IMAP
+  (read-only, never changes the mailbox) with `ALERTS_GMAIL_USER` and `ALERTS_GMAIL_APP_PASSWORD`, at most
+  every 15 minutes, and remembers the last email read. `src/lib/alert-email.ts` pulls listing links out of
+  each email, and only uses emails whose DKIM or DMARC check passed for govdeals.com or craigslist.org.
+  Emails it can't read are counted on the page and logged with their subject (Vercel > Logs). Sites with
+  no API or email alerts (Facebook Marketplace, OfferUp) aren't read: no scraping.
 
 ## First-time setup
 
