@@ -41,6 +41,11 @@ customers.
 - **Set up the eBay login:** run migration 0009, set `ALLOW_SIGNUP=true` just long enough to create the
   account (e.g. `ebaywatch`), remove it again, then in **SQL Editor** run the `update auth.users …` line from
   the top of migration 0009 with that username. Log out and back in.
+- **Forums tab** (`/ebay/forums`, migration 0010): For Sale threads from ServeTheHome's public RSS feed
+  (`src/lib/forum-feed.ts` reads it, `src/lib/forum-refresh.ts` saves it). The feed is read when the page
+  opens, at most every 15 minutes ("Check now": at most once a minute), and posts are kept 90 days. Titles
+  and posts are checked against `ebay_part_numbers`. Only public RSS feeds: Reddit's feeds now need a login,
+  so r/homelabsales would need Reddit's official API instead.
 
 ## First-time setup
 

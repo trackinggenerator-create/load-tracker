@@ -10,7 +10,10 @@ async function Who() {
   return <span className="truncate text-[13px] opacity-80">{user.username}</span>;
 }
 
-const tabs = [{ href: "/ebay", label: "Listings", key: "listings" }] as const;
+const tabs = [
+  { href: "/ebay", label: "Listings", key: "listings" },
+  { href: "/ebay/forums", label: "Forums", key: "forums" },
+] as const;
 
 /** Header, log out and section tabs for the eBay watcher pages. Same look as the broker pages. */
 export function EbayShell({ active, children }: { active: (typeof tabs)[number]["key"]; children: ReactNode }) {
