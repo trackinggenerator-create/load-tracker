@@ -72,6 +72,9 @@ export function listingLink(raw: string): Found | null {
   const host = url.hostname.toLowerCase();
 
   if (host.endsWith(".craigslist.org")) {
+    // Alert emails (2026): www.craigslist.org/view/d/<title-slug>/<code>. Older: <city>.craigslist.org/…/<number>.html
+    const view = url.pathname.match(/^\/view\/d\/[^/]+\/([A-Za-z0-9]{8,40})\/?$/)?.[1];
+    if (view) return { source: "craigslist", item_id: view, url: `https://${host}${url.pathname}`, location: null };
     const id = url.pathname.match(/\/(\d{8,12})\.html$/)?.[1];
     if (!id) return null;
     const city = host.split(".")[0];
@@ -103,10 +106,12 @@ function firstPrice(s: string): number | null {
 
 function nearbyLocation(source: AlertSource, s: string): string | null {
   const head = s.slice(0, 160);
-  const m =
-    source === "craigslist"
-      ? head.match(/\(([^()$]{2,40})\)/)
-      : head.match(/\b([A-Z][A-Za-z.' -]{1,30}, [A-Z]{2})\b/) ?? head.match(/location\s*:\s*([^\n]{2,60})/i);
+  if (source === "craigslist") {
+    // "- $25 (Northwest Austin (Jollyville Rd))": everything inside the outer brackets at the end of the price line.
+    const line = head.match(/^[^\n(]*\$[\d,.]+[^\n(]*\((.{2,70})\)\s*$/m) ?? head.match(/\(([^()$]{2,40})\)/);
+    return line ? line[1].trim() : null;
+  }
+  const m = head.match(/\b([A-Z][A-Za-z.' -]{1,30}, [A-Z]{2})\b/) ?? head.match(/location\s*:\s*([^\n]{2,60})/i);
   return m ? m[1].trim() : null;
 }
 
