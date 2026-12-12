@@ -178,6 +178,60 @@ export function parseAlertEmail(email: AlertEmail): AlertListing[] {
       text: near,
     });
   }
+  // Craigslist alerts link back to their search (/search/area/<city>?…): name that city on each listing,
+  // since the listing links no longer carry it and "Northwest" alone could be any city.
+  const area = source === "craigslist" ? searchArea(pieces.map((p) => p.href)) : null;
   // A listing whose only links had no words gets a plain name rather than being dropped.
-  return [...byId.values()].map((l) => ({ ...l, title: l.title || `${alertSources[source].name} listing ${l.item_id}` }));
+  return [...byId.values()].map((l) => ({
+    ...l,
+    title: l.title || `${alertSources[source].name} listing ${l.item_id}`,
+    location: withArea(l.location, area),
+  }));
+}
+
+/** Craigslist area slugs whose display name isn't just the slug with a capital. */
+const areaNames: Record<string, string> = {
+  sanantonio: "San Antonio",
+  elpaso: "El Paso",
+  sfbay: "SF Bay Area",
+  losangeles: "Los Angeles",
+  sandiego: "San Diego",
+  saltlakecity: "Salt Lake City",
+  lasvegas: "Las Vegas",
+  newyork: "New York",
+  neworleans: "New Orleans",
+  kansascity: "Kansas City",
+  oklahomacity: "Oklahoma City",
+  stlouis: "St. Louis",
+  minneapolis: "Minneapolis",
+  washingtondc: "Washington DC",
+  lubbock: "Lubbock",
+  corpuschristi: "Corpus Christi",
+  collegestation: "College Station",
+  fortworth: "Fort Worth",
+};
+
+/** The city of the search an alert came from, from its "see all results" link. */
+export function searchArea(hrefs: string[]): string | null {
+  for (const raw of hrefs) {
+    let url: URL;
+    try {
+      url = new URL(raw.replace(/&amp;/g, "&"));
+    } catch {
+      continue;
+    }
+    if (!url.hostname.toLowerCase().endsWith("craigslist.org")) continue;
+    const slug = url.pathname.match(/^\/search\/area\/([a-z]{2,30})\b/i)?.[1]?.toLowerCase()
+      ?? (url.pathname.startsWith("/search/") ? url.hostname.toLowerCase().match(/^([a-z]{2,30})\.craigslist\.org$/)?.[1] : undefined);
+    if (slug && slug !== "www" && slug !== "accounts") return areaNames[slug] ?? slug[0].toUpperCase() + slug.slice(1);
+  }
+  return null;
+}
+
+/** "Northwest" + Dallas → "Northwest · Dallas"; "NW AUSTIN" + Austin stays as it is. */
+export function withArea(location: string | null, area: string | null): string | null {
+  if (!area) return location;
+  if (!location) return area;
+  const squash = (s: string) => s.toLowerCase().replace(/[^a-z]/g, "");
+  return squash(location).includes(squash(area)) ? location : `${location} · ${area}`.slice(0, 80);
 }

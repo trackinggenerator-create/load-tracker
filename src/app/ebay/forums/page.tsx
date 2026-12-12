@@ -11,6 +11,8 @@ import { CheckNowButton } from "@/components/check-now-button";
 import { ui } from "@/components/ui";
 import { HiddenNote } from "@/components/hidden-note";
 import { applyIgnoreWords } from "@/lib/ignore-words";
+import { searchWords, tabHref, wordFilter } from "@/lib/listing-search";
+import { SearchBox } from "@/components/search-box";
 import { checkForumsNow } from "./actions";
 
 /** Newest post first; posts with no date go last. */
@@ -50,9 +52,12 @@ function Status({ feeds }: { feeds: FeedStatus[] }) {
 async function PostList({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   await requireUser("ebay");
   const feeds = await refreshForumFeeds();
-  const { show, hidden } = await searchParams;
+  const { show, hidden, q } = await searchParams;
   const view = show === "all" || show === "parts" ? show : "sale";
   const showHidden = hidden === "1";
+  const words = searchWords(q);
+  const searchText = words.join(" ");
+  const showParam = view === "sale" ? null : view;
 
   const supabase = await createSupabaseServerClient();
   let query = supabase
@@ -62,14 +67,16 @@ async function PostList({ searchParams }: { searchParams: Promise<Record<string,
     .limit(400);
   if (view === "sale") query = query.or("kind.is.null,kind.neq.WTB");
   if (view === "parts") query = query.neq("matched_parts", "{}");
+  for (const w of words) query = query.or(wordFilter(w, ["title", "location", "preview"]));
   const [{ data, error }, { data: ignore }] = await Promise.all([
     query.returns<Post[]>(),
     supabase.from("ignore_words").select("word"),
   ]);
   const split = applyIgnoreWords(data ?? [], (ignore ?? []).map((r) => r.word as string));
   const rows = (showHidden ? [...split.shown, ...split.hidden].sort(byPosted) : split.shown).slice(0, 150);
-  const base = view === "sale" ? "/ebay/forums" : `/ebay/forums?show=${view}`;
-  const toggle = showHidden ? base : `${base}${base.includes("?") ? "&" : "?"}hidden=1`;
+  const href = (p: { show?: string | null; hidden?: boolean; q?: string }) =>
+    tabHref("/ebay/forums", { show: p.show, q: p.q ?? searchText, hidden: p.hidden ? "1" : null });
+  const toggle = href({ show: showParam, hidden: !showHidden });
 
   const filter = (label: string, href: string, on: boolean) => (
     <Link
@@ -86,17 +93,31 @@ async function PostList({ searchParams }: { searchParams: Promise<Record<string,
   return (
     <>
       <Status feeds={feeds} />
+      <SearchBox
+        path="/ebay/forums"
+        q={searchText}
+        keep={{ show: showParam, hidden: showHidden ? "1" : null }}
+        clearHref={href({ show: showParam, hidden: showHidden, q: "" })}
+        placeholder="Search titles, posts, locations"
+      />
       <div className="flex gap-2 overflow-x-auto">
-        {filter("For sale", "/ebay/forums", view === "sale")}
-        {filter("Everything", "/ebay/forums?show=all", view === "all")}
-        {filter("Part numbers", "/ebay/forums?show=parts", view === "parts")}
+        {filter("For sale", href({ hidden: showHidden }), view === "sale")}
+        {filter("Everything", href({ show: "all", hidden: showHidden }), view === "all")}
+        {filter("Part numbers", href({ show: "parts", hidden: showHidden }), view === "parts")}
       </div>
+      {words.length > 0 && !error && (
+        <p className="text-[13px] text-muted">
+          {rows.length === 150 ? "150+" : rows.length} {rows.length === 1 ? "post matches" : "posts match"} &ldquo;{searchText}&rdquo;
+        </p>
+      )}
       <HiddenNote count={split.hidden.length} showing={showHidden} href={toggle} />
       {error ? (
         <p className={ui.alert}>Couldn&apos;t load forum posts. If this is a new setup, run migration 0010 in Supabase.</p>
       ) : rows.length === 0 ? (
         <p className={`${ui.card} p-6 text-center text-[14px] text-muted`}>
-          {view === "parts"
+          {words.length > 0
+            ? "No posts match your search."
+            : view === "parts"
             ? "No forum posts mention a watched part number yet."
             : split.hidden.length > 0
               ? "Every post here was hidden by your ignore words."
