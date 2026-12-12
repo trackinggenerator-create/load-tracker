@@ -211,7 +211,13 @@ const areaNames: Record<string, string> = {
   fortworth: "Fort Worth",
 };
 
-/** The city of the search an alert came from, from its "see all results" link. */
+/**
+ * The city of the search an alert came from, from its "see all results" link:
+ *   /search/area/dallas?…            → "Dallas"
+ *   /search/city/san-antonio-tx?…    → "San Antonio"
+ *   dallas.craigslist.org/search/…   → "Dallas"
+ * A search with a radius (radius= or search_distance=) reaches other cities, so it becomes "near Dallas".
+ */
 export function searchArea(hrefs: string[]): string | null {
   for (const raw of hrefs) {
     let url: URL;
@@ -220,18 +226,32 @@ export function searchArea(hrefs: string[]): string | null {
     } catch {
       continue;
     }
-    if (!url.hostname.toLowerCase().endsWith("craigslist.org")) continue;
-    const slug = url.pathname.match(/^\/search\/area\/([a-z]{2,30})\b/i)?.[1]?.toLowerCase()
-      ?? (url.pathname.startsWith("/search/") ? url.hostname.toLowerCase().match(/^([a-z]{2,30})\.craigslist\.org$/)?.[1] : undefined);
-    if (slug && slug !== "www" && slug !== "accounts") return areaNames[slug] ?? slug[0].toUpperCase() + slug.slice(1);
+    if (!url.hostname.toLowerCase().endsWith("craigslist.org") || !url.pathname.startsWith("/search/")) continue;
+    let name: string | null = null;
+    const area = url.pathname.match(/^\/search\/area\/([a-z]{2,30})\b/i)?.[1]?.toLowerCase();
+    const city = url.pathname.match(/^\/search\/city\/([a-z-]{2,40})\b/i)?.[1]?.toLowerCase();
+    const sub = url.hostname.toLowerCase().match(/^([a-z]{2,30})\.craigslist\.org$/)?.[1];
+    if (area) name = areaNames[area] ?? titleCase(area);
+    else if (city) name = titleCase(city.replace(/-[a-z]{2}$/, "").replace(/-/g, " "));
+    else if (sub && sub !== "www" && sub !== "accounts") name = areaNames[sub] ?? titleCase(sub);
+    if (!name) continue;
+    const miles = Number(url.searchParams.get("radius") ?? url.searchParams.get("search_distance") ?? 0);
+    return miles > 0 ? `near ${name}` : name;
   }
   return null;
 }
 
-/** "Northwest" + Dallas → "Northwest · Dallas"; "NW AUSTIN" + Austin stays as it is. */
+function titleCase(s: string): string {
+  return s.replace(/\b[a-z]/g, (c) => c.toUpperCase());
+}
+
+/**
+ * "Northwest" + Dallas → "Northwest · Dallas"; "NW AUSTIN" + Austin stays as it is;
+ * "Waco, TX" + "near Austin" → "Waco, TX · near Austin"; no location + "near Austin" → "near Austin".
+ */
 export function withArea(location: string | null, area: string | null): string | null {
   if (!area) return location;
   if (!location) return area;
-  const squash = (s: string) => s.toLowerCase().replace(/[^a-z]/g, "");
+  const squash = (s: string) => s.toLowerCase().replace(/^near /, "").replace(/[^a-z]/g, "");
   return squash(location).includes(squash(area)) ? location : `${location} · ${area}`.slice(0, 80);
 }
