@@ -1,4 +1,5 @@
 import { alertSources, type AlertSource } from "@/lib/alert-email";
+import { IgnoredBadge } from "./hidden-note";
 import { TimeAgo } from "./time-ago";
 import { ui } from "./ui";
 
@@ -16,7 +17,7 @@ export type AlertRow = {
 };
 
 /** One listing from a GovDeals or Craigslist alert email, on the Alerts tab. */
-export function AlertListingCard({ l }: { l: AlertRow }) {
+export function AlertListingCard({ l, ignored = null }: { l: AlertRow; ignored?: string | null }) {
   const site = alertSources[l.source]?.name ?? "the site";
   const price = l.price == null ? null : new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(l.price);
   return (
@@ -28,6 +29,7 @@ export function AlertListingCard({ l }: { l: AlertRow }) {
         <span className="rounded-full bg-surface-2 px-2.5 py-0.5 text-[12px] font-bold text-muted">{site}</span>
         {price && <span className="font-black tabular-nums">{price}</span>}
         {l.location && <span className="text-muted">{l.location}</span>}
+        {ignored && <IgnoredBadge word={ignored} />}
       </div>
       <p className="text-[13px] text-muted">
         {l.alert_name ? `${l.alert_name} · ` : ""}

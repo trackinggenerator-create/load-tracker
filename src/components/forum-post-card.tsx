@@ -1,4 +1,5 @@
 import { forumSources, type ForumSource, type PostKind } from "@/lib/forum-feed";
+import { IgnoredBadge } from "./hidden-note";
 import { TimeAgo } from "./time-ago";
 import { ui } from "./ui";
 
@@ -25,7 +26,7 @@ function Badge({ children, tone }: { children: string; tone: "ok" | "muted" | "b
 }
 
 /** One forum thread on the Forums tab. A title marked "[SOLD]" is shown faded. */
-export function PostCard({ p }: { p: Post }) {
+export function PostCard({ p, ignored = null }: { p: Post; ignored?: string | null }) {
   const sold = /\bsold\b/i.test(p.title);
   const price = p.price == null ? null : new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(p.price);
   const site = forumSources[p.source]?.name ?? "the forum";
@@ -38,6 +39,7 @@ export function PostCard({ p }: { p: Post }) {
         {sold ? <Badge tone="bad">Sold</Badge> : p.kind && <Badge tone={p.kind === "WTB" ? "muted" : "ok"}>{kindLabel[p.kind]}</Badge>}
         {price && <span className="font-black tabular-nums">{price}</span>}
         {p.location && <span className="text-muted">{p.location}</span>}
+        {ignored && <IgnoredBadge word={ignored} />}
       </div>
       {p.preview && <p className="line-clamp-2 text-[13px] text-muted">{p.preview}</p>}
       <p className="text-[13px] text-muted">

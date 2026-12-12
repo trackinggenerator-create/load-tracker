@@ -9,7 +9,14 @@ import { EbayShell } from "@/components/ebay-shell";
 import { TimeAgo } from "@/components/time-ago";
 import { CheckNowButton } from "@/components/check-now-button";
 import { ui } from "@/components/ui";
+import { HiddenNote } from "@/components/hidden-note";
+import { applyIgnoreWords } from "@/lib/ignore-words";
 import { checkAlertsNow } from "./actions";
+
+/** Newest alert first; listings with no email date go last. */
+function byEmailed(a: AlertRow, b: AlertRow) {
+  return (b.emailed_at ?? "").localeCompare(a.emailed_at ?? "");
+}
 
 export const metadata: Metadata = { title: "Alert listings" };
 
@@ -60,19 +67,26 @@ function Status({ inbox }: { inbox: InboxStatus }) {
 async function AlertList({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   await requireUser("ebay");
   const inbox = await refreshAlertInbox();
-  const { show } = await searchParams;
+  const { show, hidden } = await searchParams;
   const view = show === "govdeals" || show === "craigslist" || show === "parts" ? show : "all";
+  const showHidden = hidden === "1";
 
   const supabase = await createSupabaseServerClient();
   let query = supabase
     .from("alert_listings")
     .select("source, item_id, title, url, price, location, alert_name, emailed_at, first_seen, matched_parts")
     .order("emailed_at", { ascending: false, nullsFirst: false })
-    .limit(150);
+    .limit(400);
   if (view === "govdeals" || view === "craigslist") query = query.eq("source", view);
   if (view === "parts") query = query.neq("matched_parts", "{}");
-  const { data, error } = await query.returns<AlertRow[]>();
-  const rows = data ?? [];
+  const [{ data, error }, { data: ignore }] = await Promise.all([
+    query.returns<AlertRow[]>(),
+    supabase.from("ignore_words").select("word"),
+  ]);
+  const split = applyIgnoreWords(data ?? [], (ignore ?? []).map((r) => r.word as string));
+  const rows = (showHidden ? [...split.shown, ...split.hidden].sort(byEmailed) : split.shown).slice(0, 150);
+  const base = view === "all" ? "/ebay/alerts" : `/ebay/alerts?show=${view}`;
+  const toggle = showHidden ? base : `${base}${base.includes("?") ? "&" : "?"}hidden=1`;
 
   const filter = (label: string, href: string, on: boolean) => (
     <Link
@@ -95,16 +109,21 @@ async function AlertList({ searchParams }: { searchParams: Promise<Record<string
         {filter("Craigslist", "/ebay/alerts?show=craigslist", view === "craigslist")}
         {filter("Part numbers", "/ebay/alerts?show=parts", view === "parts")}
       </div>
+      <HiddenNote count={split.hidden.length} showing={showHidden} href={toggle} />
       {error ? (
         <p className={ui.alert}>Couldn&apos;t load alert listings. If this is a new setup, run migration 0011 in Supabase.</p>
       ) : rows.length === 0 ? (
         <p className={`${ui.card} p-6 text-center text-[14px] text-muted`}>
-          {view === "parts" ? "No alert listings mention a watched part number yet." : "No alert listings yet."}
+          {view === "parts"
+            ? "No alert listings mention a watched part number yet."
+            : split.hidden.length > 0
+              ? "Every listing here was hidden by your ignore words."
+              : "No alert listings yet."}
         </p>
       ) : (
         <ul className="flex flex-col gap-3">
           {rows.map((l) => (
-            <AlertListingCard key={`${l.source}:${l.item_id}`} l={l} />
+            <AlertListingCard key={`${l.source}:${l.item_id}`} l={l} ignored={l.ignored} />
           ))}
         </ul>
       )}

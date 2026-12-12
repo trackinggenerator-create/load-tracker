@@ -14,6 +14,7 @@ const tabs = [
   { href: "/ebay", label: "Listings", key: "listings" },
   { href: "/ebay/forums", label: "Forums", key: "forums" },
   { href: "/ebay/alerts", label: "Alerts", key: "alerts" },
+  { href: "/ebay/ignore", label: "Ignore words", key: "ignore" },
 ] as const;
 
 /** Header, log out and section tabs for the eBay watcher pages. Same look as the broker pages. */

@@ -53,6 +53,11 @@ customers.
   each email, and only uses emails whose DKIM or DMARC check passed for govdeals.com or craigslist.org.
   Emails it can't read are counted on the page and logged with their subject (Vercel > Logs). Sites with
   no API or email alerts (Facebook Marketplace, OfferUp) aren't read: no scraping.
+- **Ignore words tab** (`/ebay/ignore`, migration 0012): words and phrases that hide listings on the Alerts
+  and Forums tabs when they appear in the title (whole words, any capitals; `src/lib/ignore-words.ts`). A
+  listing that matches a watched part number is never hidden, and each tab has a "Show them" link.
+  Migration 0012 adds a starter list (laptops, desktops, CB radios, light switches…); the tab offers the
+  same suggestions to add back after removing them.
 
 ## First-time setup
 

@@ -9,7 +9,14 @@ import { EbayShell } from "@/components/ebay-shell";
 import { TimeAgo } from "@/components/time-ago";
 import { CheckNowButton } from "@/components/check-now-button";
 import { ui } from "@/components/ui";
+import { HiddenNote } from "@/components/hidden-note";
+import { applyIgnoreWords } from "@/lib/ignore-words";
 import { checkForumsNow } from "./actions";
+
+/** Newest post first; posts with no date go last. */
+function byPosted(a: Post, b: Post) {
+  return (b.posted_at ?? "").localeCompare(a.posted_at ?? "");
+}
 
 export const metadata: Metadata = { title: "Forum listings" };
 
@@ -43,19 +50,26 @@ function Status({ feeds }: { feeds: FeedStatus[] }) {
 async function PostList({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   await requireUser("ebay");
   const feeds = await refreshForumFeeds();
-  const { show } = await searchParams;
+  const { show, hidden } = await searchParams;
   const view = show === "all" || show === "parts" ? show : "sale";
+  const showHidden = hidden === "1";
 
   const supabase = await createSupabaseServerClient();
   let query = supabase
     .from("forum_posts")
     .select("source, post_id, title, url, author, kind, location, price, preview, posted_at, first_seen, matched_parts")
     .order("posted_at", { ascending: false, nullsFirst: false })
-    .limit(150);
+    .limit(400);
   if (view === "sale") query = query.or("kind.is.null,kind.neq.WTB");
   if (view === "parts") query = query.neq("matched_parts", "{}");
-  const { data, error } = await query.returns<Post[]>();
-  const rows = data ?? [];
+  const [{ data, error }, { data: ignore }] = await Promise.all([
+    query.returns<Post[]>(),
+    supabase.from("ignore_words").select("word"),
+  ]);
+  const split = applyIgnoreWords(data ?? [], (ignore ?? []).map((r) => r.word as string));
+  const rows = (showHidden ? [...split.shown, ...split.hidden].sort(byPosted) : split.shown).slice(0, 150);
+  const base = view === "sale" ? "/ebay/forums" : `/ebay/forums?show=${view}`;
+  const toggle = showHidden ? base : `${base}${base.includes("?") ? "&" : "?"}hidden=1`;
 
   const filter = (label: string, href: string, on: boolean) => (
     <Link
@@ -77,16 +91,21 @@ async function PostList({ searchParams }: { searchParams: Promise<Record<string,
         {filter("Everything", "/ebay/forums?show=all", view === "all")}
         {filter("Part numbers", "/ebay/forums?show=parts", view === "parts")}
       </div>
+      <HiddenNote count={split.hidden.length} showing={showHidden} href={toggle} />
       {error ? (
         <p className={ui.alert}>Couldn&apos;t load forum posts. If this is a new setup, run migration 0010 in Supabase.</p>
       ) : rows.length === 0 ? (
         <p className={`${ui.card} p-6 text-center text-[14px] text-muted`}>
-          {view === "parts" ? "No forum posts mention a watched part number yet." : "No forum posts yet."}
+          {view === "parts"
+            ? "No forum posts mention a watched part number yet."
+            : split.hidden.length > 0
+              ? "Every post here was hidden by your ignore words."
+              : "No forum posts yet."}
         </p>
       ) : (
         <ul className="flex flex-col gap-3">
           {rows.map((p) => (
-            <PostCard key={`${p.source}:${p.post_id}`} p={p} />
+            <PostCard key={`${p.source}:${p.post_id}`} p={p} ignored={p.ignored} />
           ))}
         </ul>
       )}
