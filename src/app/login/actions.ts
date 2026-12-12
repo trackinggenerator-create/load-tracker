@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { normalizeUsername, usernameToEmail } from "@/lib/username";
+import { homeFor, roleFromClaims } from "@/lib/roles";
 
 export type FormState = { status: "idle" | "error"; message?: string; username?: string };
 
@@ -20,12 +21,13 @@ export async function signIn(_prev: FormState, form: FormData): Promise<FormStat
   if (!username) return { status: "error", message: "That username and password don't match.", username: typed };
 
   const supabase = await createSupabaseServerClient();
-  const { error } = await supabase.auth.signInWithPassword({ email: usernameToEmail(username), password });
+  const { data, error } = await supabase.auth.signInWithPassword({ email: usernameToEmail(username), password });
   if (error) {
     if (/rate limit|too many/i.test(error.message)) return { status: "error", message: "Too many tries. Wait a few minutes.", username };
     return { status: "error", message: "That username and password don't match.", username };
   }
-  redirect("/loads");
+  // Brokers land on My loads; the eBay login lands on its listings. Pages check the role again.
+  redirect(homeFor(roleFromClaims(data.user)));
 }
 
 /** New accounts are turned off unless ALLOW_SIGNUP=true is set (in .env.local or on Vercel). */

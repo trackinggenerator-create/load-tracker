@@ -27,6 +27,21 @@ Tools for a freight broker, in one login:
     PDFs with real text are read directly. `public/pdf.worker.min.mjs` is copied from
     `node_modules/pdfjs-dist/build/`: copy it again if pdfjs-dist is upgraded.
 
+## eBay watcher (separate login)
+
+A second login sees only the **eBay Watcher** pages (`/ebay`): new eBay listings found by the watcher
+script, each with an "Open on eBay" button. Brokers never see it, and the eBay login never sees loads or
+customers.
+
+- **Roles** (`src/lib/roles.ts`) live in each account's Supabase `app_metadata`, which users can't edit.
+  No role = broker. The proxy and `requireUser()` (brokers by default, `requireUser("ebay")` for eBay pages)
+  both check it.
+- **Tables** (`supabase/migrations/0009_ebay_watcher.sql`): `ebay_listings`, `ebay_searches`,
+  `ebay_part_numbers`, `ebay_rules`. Only the eBay login can read or write them.
+- **Set up the eBay login:** run migration 0009, set `ALLOW_SIGNUP=true` just long enough to create the
+  account (e.g. `ebaywatch`), remove it again, then in **SQL Editor** run the `update auth.users …` line from
+  the top of migration 0009 with that username. Log out and back in.
+
 ## First-time setup
 
 1. **Supabase**: create a free project at supabase.com. Open **SQL Editor** and run every file in

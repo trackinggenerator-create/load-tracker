@@ -1,10 +1,12 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { supabasePublicEnv } from "@/lib/supabase/env";
+import { brokerPaths, ebayPaths, homeFor, isUnder, roleFromClaims } from "@/lib/roles";
 
 /**
- * Keeps the broker's login fresh and sends signed-out visitors from /loads to /login.
- * Pages and actions still check the user themselves; this is only a fast first gate.
+ * Keeps the login fresh, sends signed-out visitors from the broker and eBay pages to /login, and
+ * keeps each login in its own part of the site (brokers out of /ebay, the eBay login out of /loads).
+ * Pages and actions still check the user and role themselves; this is only a fast first gate.
  * Customer tracking pages (/t/...) and their data (/api/t/...) are public and skipped.
  */
 export async function proxy(request: NextRequest) {
@@ -26,16 +28,22 @@ export async function proxy(request: NextRequest) {
   });
 
   const { data } = await supabase.auth.getClaims();
-  const brokerPage = ["/loads", "/customers", "/positioning"].some((p) => request.nextUrl.pathname.startsWith(p));
-  if (!data?.claims?.sub && brokerPage) {
-    const login = request.nextUrl.clone();
-    login.pathname = "/login";
-    login.search = "";
-    const redirect = NextResponse.redirect(login);
-    response.cookies.getAll().forEach((c) => redirect.cookies.set(c));
-    return redirect;
-  }
-  return response;
+  const path = request.nextUrl.pathname;
+  const brokerPage = isUnder(path, brokerPaths);
+  const ebayPage = isUnder(path, ebayPaths);
+  if (!brokerPage && !ebayPage) return response;
+
+  // Signed out → /login. Signed in to the other part of the site → that login's own home page.
+  const role = data?.claims?.sub ? roleFromClaims(data.claims) : null;
+  const target = !role ? "/login" : brokerPage && role !== "broker" ? homeFor(role) : ebayPage && role !== "ebay" ? homeFor(role) : null;
+  if (!target) return response;
+
+  const dest = request.nextUrl.clone();
+  dest.pathname = target;
+  dest.search = "";
+  const redirect = NextResponse.redirect(dest);
+  response.cookies.getAll().forEach((c) => redirect.cookies.set(c));
+  return redirect;
 }
 
 export const config = {
