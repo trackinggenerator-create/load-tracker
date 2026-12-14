@@ -11,14 +11,10 @@ import { CheckNowButton } from "@/components/check-now-button";
 import { ui } from "@/components/ui";
 import { HiddenNote } from "@/components/hidden-note";
 import { applyIgnoreWords } from "@/lib/ignore-words";
-import { searchWords, tabHref, wordFilter } from "@/lib/listing-search";
+import { compareListings, listingSort, searchWords, tabHref, wordFilter } from "@/lib/listing-search";
 import { SearchBox } from "@/components/search-box";
+import { SortLinks } from "@/components/sort-links";
 import { checkAlertsNow } from "./actions";
-
-/** Newest alert first; listings with no email date go last. */
-function byEmailed(a: AlertRow, b: AlertRow) {
-  return (b.emailed_at ?? "").localeCompare(a.emailed_at ?? "");
-}
 
 export const metadata: Metadata = { title: "Alert listings" };
 /** A check can read up to 150 alert emails from Gmail. */
@@ -71,17 +67,19 @@ function Status({ inbox }: { inbox: InboxStatus }) {
 async function AlertList({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   await requireUser("ebay");
   const inbox = await refreshAlertInbox();
-  const { show, hidden, q } = await searchParams;
+  const { show, hidden, q, sort: sortParam } = await searchParams;
   const view = show === "govdeals" || show === "craigslist" || show === "parts" ? show : "all";
   const showHidden = hidden === "1";
   const words = searchWords(q);
   const searchText = words.join(" ");
   const showParam = view === "all" ? null : view;
+  const sort = listingSort(sortParam);
 
   const supabase = await createSupabaseServerClient();
   let query = supabase
     .from("alert_listings")
-    .select("source, item_id, title, url, price, location, alert_name, emailed_at, first_seen, matched_parts")
+    .select("source, item_id, title, url, price, location, alert_name, emailed_at, first_seen, matched_parts");
+  query = (sort === "price" ? query.order("price", { ascending: false, nullsFirst: false }) : query)
     .order("emailed_at", { ascending: false, nullsFirst: false })
     .limit(400);
   if (view === "govdeals" || view === "craigslist") query = query.eq("source", view);
@@ -92,9 +90,15 @@ async function AlertList({ searchParams }: { searchParams: Promise<Record<string
     supabase.from("ignore_words").select("word"),
   ]);
   const split = applyIgnoreWords(data ?? [], (ignore ?? []).map((r) => r.word as string));
-  const rows = (showHidden ? [...split.shown, ...split.hidden].sort(byEmailed) : split.shown).slice(0, 150);
-  const href = (p: { show?: string | null; hidden?: boolean; q?: string }) =>
-    tabHref("/ebay/alerts", { show: p.show, q: p.q ?? searchText, hidden: p.hidden ? "1" : null });
+  const order = compareListings<(typeof split.shown)[number]>(sort, (r) => r.emailed_at);
+  const rows = (showHidden ? [...split.shown, ...split.hidden].sort(order) : split.shown).slice(0, 150);
+  const href = (p: { show?: string | null; hidden?: boolean; q?: string; sort?: string }) =>
+    tabHref("/ebay/alerts", {
+      show: p.show,
+      q: p.q ?? searchText,
+      sort: (p.sort ?? sort) === "price" ? "price" : null,
+      hidden: p.hidden ? "1" : null,
+    });
   const toggle = href({ show: showParam, hidden: !showHidden });
 
   const filter = (label: string, href: string, on: boolean) => (
@@ -115,7 +119,7 @@ async function AlertList({ searchParams }: { searchParams: Promise<Record<string
       <SearchBox
         path="/ebay/alerts"
         q={searchText}
-        keep={{ show: showParam, hidden: showHidden ? "1" : null }}
+        keep={{ show: showParam, sort: sort === "price" ? "price" : null, hidden: showHidden ? "1" : null }}
         clearHref={href({ show: showParam, hidden: showHidden, q: "" })}
         placeholder="Search titles, cities, alerts"
       />
@@ -125,6 +129,11 @@ async function AlertList({ searchParams }: { searchParams: Promise<Record<string
         {filter("Craigslist", href({ show: "craigslist", hidden: showHidden }), view === "craigslist")}
         {filter("Part numbers", href({ show: "parts", hidden: showHidden }), view === "parts")}
       </div>
+      <SortLinks
+        sort={sort}
+        newestHref={href({ show: showParam, hidden: showHidden, sort: "new" })}
+        priceHref={href({ show: showParam, hidden: showHidden, sort: "price" })}
+      />
       {words.length > 0 && !error && (
         <p className="text-[13px] text-muted">
           {rows.length === 150 ? "150+" : rows.length} {rows.length === 1 ? "listing matches" : "listings match"} &ldquo;{searchText}&rdquo;

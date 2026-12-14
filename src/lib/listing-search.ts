@@ -30,3 +30,17 @@ export function tabHref(path: string, params: Record<string, string | null | und
   const s = qs.toString();
   return s ? `${path}?${s}` : path;
 }
+
+/** Listing order on the Alerts and Forums tabs: ?sort=price is highest price first; anything else is newest first. */
+export type ListingSort = "new" | "price";
+
+export function listingSort(v: string | string[] | undefined): ListingSort {
+  return (Array.isArray(v) ? v[0] : v) === "price" ? "price" : "new";
+}
+
+/** Sort function for the chosen order. Listings with no price go after priced ones; ties go newest first. */
+export function compareListings<T extends { price: number | null }>(sort: ListingSort, date: (r: T) => string | null) {
+  const newest = (a: T, b: T) => (date(b) ?? "").localeCompare(date(a) ?? "");
+  if (sort === "new") return newest;
+  return (a: T, b: T) => (b.price ?? -1) - (a.price ?? -1) || newest(a, b);
+}
