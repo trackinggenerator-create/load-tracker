@@ -12,6 +12,41 @@ import { TimeAgo } from "@/components/time-ago";
 import { ui } from "@/components/ui";
 import { CopyButton } from "@/components/copy-button";
 import { HotPartRow } from "@/components/hot-part-row";
+import { hotPartsCollapsed, setHotPartsCollapsed } from "./actions";
+
+/** Chevron button that folds the add box and part list away, or opens them. */
+function CollapseButton({ collapsed }: { collapsed: boolean }) {
+  return (
+    <form action={setHotPartsCollapsed}>
+      <input type="hidden" name="collapse" value={collapsed ? "" : "1"} />
+      <button
+        type="submit"
+        aria-label={collapsed ? "Show the part list" : "Collapse the part list"}
+        aria-expanded={!collapsed}
+        title={collapsed ? "Show the part list" : "Collapse the part list"}
+        className="flex size-11 flex-none items-center justify-center rounded-full border border-line text-muted hover:text-fg"
+      >
+        <svg viewBox="0 0 24 24" className={`size-5 transition-transform ${collapsed ? "" : "rotate-180"}`} fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M6 9l6 6 6-6" />
+        </svg>
+      </button>
+    </form>
+  );
+}
+
+/** The intro and add box; folded away with the part list. */
+async function PartsTop() {
+  if (await hotPartsCollapsed()) return null;
+  return (
+    <>
+      <p className="text-[14px] text-muted">
+        Part numbers you&apos;re hunting. This tab finds every listing that mentions one, from eBay, the alert emails and the
+        forums, including ones found before you added it. Ignore words never hide these.
+      </p>
+      <HotPartForm />
+    </>
+  );
+}
 
 export const metadata: Metadata = { title: "Hot parts" };
 
@@ -51,6 +86,7 @@ async function HotParts({ searchParams }: { searchParams: Promise<Record<string,
   await requireUser("ebay");
   const { part: partParam, sort: sortParam } = await searchParams;
   const sort = listingSort(sortParam);
+  const collapsed = await hotPartsCollapsed();
   const supabase = await createSupabaseServerClient();
   const load = (cols: string) =>
     supabase.from("ebay_part_numbers").select(cols).order("created_at", { ascending: false }).returns<HotPart[]>();
@@ -78,14 +114,17 @@ async function HotParts({ searchParams }: { searchParams: Promise<Record<string,
 
   return (
     <>
-      <section className={`${ui.card} flex flex-col gap-3 p-4`}>
+      <section className={`${ui.card} flex flex-col gap-3 ${collapsed ? "px-4 py-2" : "p-4"}`}>
         <div className="flex items-center justify-between gap-3">
           <h2 className="text-[15px] font-black">
             Your hot parts <span className="font-semibold text-muted">({parts.length}{hidden.length > 0 ? ` · ${hidden.length} hidden` : ""})</span>
           </h2>
-          {parts.length > 0 && <CopyButton text={copyText} label="Copy all" />}
+          <div className="flex items-center gap-2">
+            {parts.length > 0 && !collapsed && <CopyButton text={copyText} label="Copy all" />}
+            <CollapseButton collapsed={collapsed} />
+          </div>
         </div>
-        {parts.length === 0 ? (
+        {collapsed ? null : parts.length === 0 ? (
           <p className="text-[14px] text-muted">No part numbers yet. Add one above to see every listing that mentions it.</p>
         ) : (
           <ul className="flex flex-col divide-y divide-line">
@@ -104,7 +143,7 @@ async function HotParts({ searchParams }: { searchParams: Promise<Record<string,
             })}
           </ul>
         )}
-        {!brandColumn && (
+        {!collapsed && !brandColumn && (
           <p className="text-[13px] text-muted">To save brands, run migration 0013 in Supabase.</p>
         )}
       </section>
@@ -144,11 +183,9 @@ async function HotParts({ searchParams }: { searchParams: Promise<Record<string,
 export default function HotPartsPage({ searchParams }: PageProps<"/ebay/parts">) {
   return (
     <EbayShell active="parts">
-      <p className="text-[14px] text-muted">
-        Part numbers you&apos;re hunting. This tab finds every listing that mentions one, from eBay, the alert emails and the
-        forums, including ones found before you added it. Ignore words never hide these.
-      </p>
-      <HotPartForm />
+      <Suspense fallback={null}>
+        <PartsTop />
+      </Suspense>
       <Suspense fallback={<p className="text-[14px] text-muted">Searching every source…</p>}>
         <HotParts searchParams={searchParams} />
       </Suspense>

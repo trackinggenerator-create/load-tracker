@@ -1,6 +1,7 @@
 "use server";
 
 import { refresh } from "next/cache";
+import { cookies } from "next/headers";
 import { requireUser } from "@/lib/auth";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { cleanPartNumbers } from "@/lib/hot-parts";
@@ -88,4 +89,23 @@ export async function setHotPartHidden(form: FormData) {
   const supabase = await createSupabaseServerClient();
   await supabase.from("ebay_part_numbers").update({ enabled: form.get("hide") !== "1" }).eq("id", id);
   refresh();
+}
+
+/** Name of the cookie that remembers whether the add box and part list are folded away. */
+const COLLAPSED_COOKIE = "hot_parts_collapsed";
+
+/** True when the Hot parts list is folded away (read on the page). */
+export async function hotPartsCollapsed(): Promise<boolean> {
+  return (await cookies()).get(COLLAPSED_COOKIE)?.value === "1";
+}
+
+/** Folds the add box and part list away, or opens them again. Setting the cookie re-renders the page. */
+export async function setHotPartsCollapsed(form: FormData) {
+  await requireUser("ebay");
+  const store = await cookies();
+  if (form.get("collapse") === "1") {
+    store.set(COLLAPSED_COOKIE, "1", { path: "/ebay/parts", maxAge: 60 * 60 * 24 * 365, sameSite: "lax", httpOnly: true, secure: true });
+  } else {
+    store.delete({ name: COLLAPSED_COOKIE, path: "/ebay/parts" });
+  }
 }
