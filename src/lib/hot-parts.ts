@@ -21,7 +21,7 @@ export type HotMatch = {
 export function cleanPartNumbers(input: string): string[] {
   const seen = new Set<string>();
   const out: string[] = [];
-  for (const raw of input.split(/[,\n;]+/)) {
+  for (const raw of input.split(/[,;\t\r\n]+/)) {
     const part = raw.replace(/[^A-Za-z0-9 ._/+#-]/g, "").replace(/\s+/g, " ").trim().slice(0, 60);
     const norm = normalizePart(part);
     if (norm.length < 3 || seen.has(norm)) continue;

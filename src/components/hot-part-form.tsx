@@ -14,7 +14,7 @@ function AddButton() {
   );
 }
 
-/** Box to add hot part numbers, several at once with commas, with an optional note. Clears itself after adding. */
+/** Box to add hot part numbers, several at once (commas or one per line), with an optional brand and note. Clears itself after adding. */
 export function HotPartForm() {
   const [result, action] = useActionState<PartResult, FormData>(addHotParts, null);
   const form = useRef<HTMLFormElement>(null);
@@ -27,16 +27,25 @@ export function HotPartForm() {
       <label htmlFor="hot-parts" className={ui.label}>
         Add part numbers
       </label>
-      <div className="flex gap-2">
-        <input
+      <div className="flex items-start gap-2">
+        {/* A textarea, not an input: an input turns the line breaks of a pasted list into spaces. */}
+        <textarea
           id="hot-parts"
           name="parts"
+          rows={1}
           autoComplete="off"
           autoCapitalize="characters"
           spellCheck={false}
           placeholder="e.g. SFP-10G-SR, MCX4121A"
           maxLength={4000}
-          className={ui.input}
+          onKeyDown={(e) => {
+            // Enter adds, like a one-line box; Shift+Enter starts a new line.
+            if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+              e.preventDefault();
+              e.currentTarget.form?.requestSubmit();
+            }
+          }}
+          className={`${ui.input} max-h-48 resize-none py-3 leading-6 [field-sizing:content]`}
         />
         <AddButton />
       </div>
@@ -51,7 +60,8 @@ export function HotPartForm() {
         <input id="hot-note" name="note" autoComplete="off" placeholder="Note" maxLength={200} className={`${ui.input} min-w-0 flex-1`} />
       </div>
       <p className="text-[13px] text-muted">
-        Separate several with commas; brand and note are optional. Dashes, spaces and capitals don&apos;t matter: SFP-10G-SR also
+        Add several at once: separate them with commas, or paste a list with one per line. Brand and note are optional.
+        Dashes, spaces and capitals don&apos;t matter: SFP-10G-SR also
         finds &ldquo;sfp 10g sr&rdquo;.
       </p>
       {result && <p className={result.ok ? ui.ok : ui.alert}>{result.message}</p>}
