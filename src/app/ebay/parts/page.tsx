@@ -55,17 +55,20 @@ async function HotParts({ searchParams }: { searchParams: Promise<Record<string,
   const load = (cols: string) =>
     supabase.from("ebay_part_numbers").select(cols).order("created_at", { ascending: false }).returns<HotPart[]>();
   // The brand column comes from migration 0013; until it runs, load the list without it.
-  let { data, error } = await load("id, part_number, normalized, note, brand");
+  let { data, error } = await load("id, part_number, normalized, note, brand, enabled");
   const brandColumn = !error;
-  if (error) ({ data, error } = await load("id, part_number, normalized, note"));
+  if (error) ({ data, error } = await load("id, part_number, normalized, note, enabled"));
   if (error) return <p className={ui.alert}>Couldn&apos;t load your part numbers. Try again in a minute.</p>;
-  const parts = data ?? [];
+  // Hidden (paused) parts go to the bottom of the list and aren't searched.
+  const live = (data ?? []).filter((p) => p.enabled !== false);
+  const hidden = (data ?? []).filter((p) => p.enabled === false);
+  const parts = [...live, ...hidden];
   const copyText = parts
     .map((p) => [p.part_number, p.brand, p.note].filter(Boolean).join(" · "))
     .join("\n");
-  const { matches, failed } = await findHotMatches(supabase, parts);
+  const { matches, failed } = await findHotMatches(supabase, live);
 
-  const picked = parts.find((p) => p.normalized === (Array.isArray(partParam) ? partParam[0] : partParam)) ?? null;
+  const picked = live.find((p) => p.normalized === (Array.isArray(partParam) ? partParam[0] : partParam)) ?? null;
   const count = (p: HotPart) => matches.filter((m) => m.parts.includes(p.part_number)).length;
   const rows = (picked ? matches.filter((m) => m.parts.includes(picked.part_number)) : matches)
     .sort(compareListings<HotMatch>(sort, (m) => m.date))
@@ -78,7 +81,7 @@ async function HotParts({ searchParams }: { searchParams: Promise<Record<string,
       <section className={`${ui.card} flex flex-col gap-3 p-4`}>
         <div className="flex items-center justify-between gap-3">
           <h2 className="text-[15px] font-black">
-            Your hot parts <span className="font-semibold text-muted">({parts.length})</span>
+            Your hot parts <span className="font-semibold text-muted">({parts.length}{hidden.length > 0 ? ` · ${hidden.length} hidden` : ""})</span>
           </h2>
           {parts.length > 0 && <CopyButton text={copyText} label="Copy all" />}
         </div>
@@ -91,7 +94,7 @@ async function HotParts({ searchParams }: { searchParams: Promise<Record<string,
               return (
                 <HotPartRow
                   key={p.id}
-                  part={{ id: p.id, part_number: p.part_number, brand: p.brand ?? null, note: p.note }}
+                  part={{ id: p.id, part_number: p.part_number, brand: p.brand ?? null, note: p.note, hidden: p.enabled === false }}
                   count={count(p)}
                   on={on}
                   href={href({ part: on ? null : p.normalized })}

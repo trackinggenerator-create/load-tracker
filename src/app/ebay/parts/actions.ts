@@ -79,3 +79,13 @@ export async function removeHotPart(form: FormData) {
   await supabase.from("ebay_part_numbers").delete().eq("id", id);
   refresh();
 }
+
+/** Hides (pauses) or shows one part. A hidden part stays on the list but finds no listings and tags no new ones. */
+export async function setHotPartHidden(form: FormData) {
+  await requireUser("ebay");
+  const id = String(form.get("id") ?? "");
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return;
+  const supabase = await createSupabaseServerClient();
+  await supabase.from("ebay_part_numbers").update({ enabled: form.get("hide") !== "1" }).eq("id", id);
+  refresh();
+}

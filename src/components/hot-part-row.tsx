@@ -3,10 +3,10 @@
 import Link from "next/link";
 import { useActionState, useState } from "react";
 import { useFormStatus } from "react-dom";
-import { removeHotPart, updateHotPart, type PartResult } from "@/app/ebay/parts/actions";
+import { removeHotPart, setHotPartHidden, updateHotPart, type PartResult } from "@/app/ebay/parts/actions";
 import { ui } from "./ui";
 
-type Part = { id: string; part_number: string; brand: string | null; note: string | null };
+type Part = { id: string; part_number: string; brand: string | null; note: string | null; hidden: boolean };
 
 function SaveButton() {
   const { pending } = useFormStatus();
@@ -17,7 +17,7 @@ function SaveButton() {
   );
 }
 
-/** One hot part: tap to see its listings, Edit to change it, × to remove it. */
+/** One hot part: tap to see its listings, Hide to pause it, Edit to change it, × to remove it. */
 export function HotPartRow({
   part,
   count,
@@ -79,27 +79,43 @@ export function HotPartRow({
   }
 
   const label = count === 1 ? "listing" : "listings";
+  const body = (
+    <>
+      {/* The part number gets a line of its own, and a long one wraps after a dash (920-9N42F-00RI-/7C0). */}
+      <span className={`text-[15px] font-bold leading-5 [overflow-wrap:anywhere] ${part.hidden ? "text-muted line-through" : "text-fg"}`}>{part.part_number}</span>
+      <span className="truncate text-[13px] text-muted">
+        {part.brand && <span className="font-semibold text-fg">{part.brand} · </span>}
+        {[part.hidden ? "Hidden" : `${count} ${label}`, part.note].filter(Boolean).join(" · ")}
+      </span>
+    </>
+  );
+  const bodyClass = "flex min-h-11 min-w-0 flex-1 flex-col justify-center rounded-[10px] px-2 no-underline";
   return (
-    <li className="flex items-center gap-1 py-1">
-      <Link
-        href={href}
-        aria-current={on ? "true" : undefined}
-        className={`flex min-h-11 min-w-0 flex-1 flex-col justify-center rounded-[10px] px-2 no-underline ${on ? "bg-surface-2" : ""}`}
-      >
-        <span className="flex items-baseline gap-2">
-          <span className="truncate text-[15px] font-bold text-fg">{part.part_number}</span>
-          {part.brand && <span className="truncate text-[13px] font-semibold text-fg">{part.brand}</span>}
-          <span className="flex-none text-[13px] text-muted">
-            {count} {label}
-          </span>
-        </span>
-        {part.note && <span className="truncate text-[13px] text-muted">{part.note}</span>}
-      </Link>
+    <li className={`flex items-center gap-0.5 py-1 ${part.hidden ? "opacity-60" : ""}`}>
+      {part.hidden ? (
+        // A hidden part finds no listings, so there's nothing to open.
+        <div className={bodyClass}>{body}</div>
+      ) : (
+        <Link href={href} aria-current={on ? "true" : undefined} className={`${bodyClass} ${on ? "bg-surface-2" : ""}`}>
+          {body}
+        </Link>
+      )}
+      <form action={setHotPartHidden}>
+        <input type="hidden" name="id" value={part.id} />
+        <input type="hidden" name="hide" value={part.hidden ? "" : "1"} />
+        <button
+          type="submit"
+          aria-label={`${part.hidden ? "Show" : "Hide"} ${part.part_number}`}
+          className="flex min-h-11 items-center rounded-full px-2 text-[14px] font-semibold text-muted hover:text-fg"
+        >
+          {part.hidden ? "Show" : "Hide"}
+        </button>
+      </form>
       <button
         type="button"
         onClick={() => setEditing(true)}
         aria-label={`Edit ${part.part_number}`}
-        className="flex min-h-11 items-center rounded-full px-3 text-[14px] font-semibold text-muted hover:text-fg"
+        className="flex min-h-11 items-center rounded-full px-2 text-[14px] font-semibold text-muted hover:text-fg"
       >
         Edit
       </button>
