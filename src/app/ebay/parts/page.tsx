@@ -10,7 +10,8 @@ import { HotPartForm } from "@/components/hot-part-form";
 import { SortLinks } from "@/components/sort-links";
 import { TimeAgo } from "@/components/time-ago";
 import { ui } from "@/components/ui";
-import { removeHotPart } from "./actions";
+import { CopyButton } from "@/components/copy-button";
+import { HotPartRow } from "@/components/hot-part-row";
 
 export const metadata: Metadata = { title: "Hot parts" };
 
@@ -51,13 +52,17 @@ async function HotParts({ searchParams }: { searchParams: Promise<Record<string,
   const { part: partParam, sort: sortParam } = await searchParams;
   const sort = listingSort(sortParam);
   const supabase = await createSupabaseServerClient();
-  const { data, error } = await supabase
-    .from("ebay_part_numbers")
-    .select("id, part_number, normalized, note")
-    .order("created_at", { ascending: false })
-    .returns<HotPart[]>();
+  const load = (cols: string) =>
+    supabase.from("ebay_part_numbers").select(cols).order("created_at", { ascending: false }).returns<HotPart[]>();
+  // The brand column comes from migration 0013; until it runs, load the list without it.
+  let { data, error } = await load("id, part_number, normalized, note, brand");
+  const brandColumn = !error;
+  if (error) ({ data, error } = await load("id, part_number, normalized, note"));
   if (error) return <p className={ui.alert}>Couldn&apos;t load your part numbers. Try again in a minute.</p>;
   const parts = data ?? [];
+  const copyText = parts
+    .map((p) => [p.part_number, p.brand, p.note].filter(Boolean).join(" · "))
+    .join("\n");
   const { matches, failed } = await findHotMatches(supabase, parts);
 
   const picked = parts.find((p) => p.normalized === (Array.isArray(partParam) ? partParam[0] : partParam)) ?? null;
@@ -71,9 +76,12 @@ async function HotParts({ searchParams }: { searchParams: Promise<Record<string,
   return (
     <>
       <section className={`${ui.card} flex flex-col gap-3 p-4`}>
-        <h2 className="text-[15px] font-black">
-          Your hot parts <span className="font-semibold text-muted">({parts.length})</span>
-        </h2>
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-[15px] font-black">
+            Your hot parts <span className="font-semibold text-muted">({parts.length})</span>
+          </h2>
+          {parts.length > 0 && <CopyButton text={copyText} label="Copy all" />}
+        </div>
         {parts.length === 0 ? (
           <p className="text-[14px] text-muted">No part numbers yet. Add one above to see every listing that mentions it.</p>
         ) : (
@@ -81,34 +89,20 @@ async function HotParts({ searchParams }: { searchParams: Promise<Record<string,
             {parts.map((p) => {
               const on = picked?.id === p.id;
               return (
-                <li key={p.id} className="flex items-center gap-2 py-1">
-                  <Link
-                    href={href({ part: on ? null : p.normalized })}
-                    aria-current={on ? "true" : undefined}
-                    className={`flex min-h-11 min-w-0 flex-1 flex-col justify-center rounded-[10px] px-2 no-underline ${on ? "bg-surface-2" : ""}`}
-                  >
-                    <span className="flex items-baseline gap-2">
-                      <span className="truncate text-[15px] font-bold text-fg">{p.part_number}</span>
-                      <span className="flex-none text-[13px] text-muted">
-                        {count(p)} {count(p) === 1 ? "listing" : "listings"}
-                      </span>
-                    </span>
-                    {p.note && <span className="truncate text-[13px] text-muted">{p.note}</span>}
-                  </Link>
-                  <form action={removeHotPart}>
-                    <input type="hidden" name="id" value={p.id} />
-                    <button
-                      type="submit"
-                      aria-label={`Remove ${p.part_number}`}
-                      className="flex size-11 items-center justify-center rounded-full text-[18px] leading-none text-muted hover:text-fg"
-                    >
-                      ×
-                    </button>
-                  </form>
-                </li>
+                <HotPartRow
+                  key={p.id}
+                  part={{ id: p.id, part_number: p.part_number, brand: p.brand ?? null, note: p.note }}
+                  count={count(p)}
+                  on={on}
+                  href={href({ part: on ? null : p.normalized })}
+                  brandColumn={brandColumn}
+                />
               );
             })}
           </ul>
+        )}
+        {!brandColumn && (
+          <p className="text-[13px] text-muted">To save brands, run migration 0013 in Supabase.</p>
         )}
       </section>
 

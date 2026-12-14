@@ -40,12 +40,19 @@ export function HotPartForm() {
         />
         <AddButton />
       </div>
-      <label htmlFor="hot-note" className="sr-only">
-        Note (optional)
-      </label>
-      <input id="hot-note" name="note" autoComplete="off" placeholder="Note (optional), e.g. sells for $40" maxLength={200} className={ui.input} />
+      <div className="flex gap-2">
+        <label htmlFor="hot-brand" className="sr-only">
+          Brand (optional)
+        </label>
+        <input id="hot-brand" name="brand" autoComplete="off" placeholder="Brand" maxLength={60} className={`${ui.input} flex-none basis-[42%]`} />
+        <label htmlFor="hot-note" className="sr-only">
+          Note (optional)
+        </label>
+        <input id="hot-note" name="note" autoComplete="off" placeholder="Note" maxLength={200} className={`${ui.input} min-w-0 flex-1`} />
+      </div>
       <p className="text-[13px] text-muted">
-        Separate several with commas. Dashes, spaces and capitals don&apos;t matter: SFP-10G-SR also finds &ldquo;sfp 10g sr&rdquo;.
+        Separate several with commas; brand and note are optional. Dashes, spaces and capitals don&apos;t matter: SFP-10G-SR also
+        finds &ldquo;sfp 10g sr&rdquo;.
       </p>
       {result && <p className={result.ok ? ui.ok : ui.alert}>{result.message}</p>}
     </form>

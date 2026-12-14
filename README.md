@@ -56,7 +56,8 @@ customers.
 - **Search** on the Alerts and Forums tabs (`?q=`, `src/lib/listing-search.ts`): every word must appear in the
   title, location, or the alert name (Alerts) or post text (Forums). Craigslist listings name the city of the
   saved search they came from ("Northwest · Dallas"), read from the alert email's link to that search.
-- **Hot parts tab** (`/ebay/parts`, the `ebay_part_numbers` table from migration 0009): part numbers to hunt. The tab
+- **Hot parts tab** (`/ebay/parts`, the `ebay_part_numbers` table from migration 0009; 0013 adds an optional brand):
+  part numbers to hunt, each with an optional brand and note, editable in place, and a Copy all button. The tab
   searches every scraped table at view time (eBay listings, alert emails, forum posts), comparing without dashes,
   spaces or capitals, so a part added today also finds older listings. A new scraper gets searched by adding one
   entry to `sources` in `src/lib/hot-parts.ts`.
