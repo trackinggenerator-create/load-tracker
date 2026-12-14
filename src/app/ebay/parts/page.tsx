@@ -7,12 +7,28 @@ import { findHotMatches, type HotMatch, type HotPart } from "@/lib/hot-parts";
 import { compareListings, listingSort, tabHref } from "@/lib/listing-search";
 import { EbayShell } from "@/components/ebay-shell";
 import { HotPartForm } from "@/components/hot-part-form";
-import { SortLinks } from "@/components/sort-links";
+import { SortChoices, SortLinks } from "@/components/sort-links";
 import { TimeAgo } from "@/components/time-ago";
 import { ui } from "@/components/ui";
 import { CopyButton } from "@/components/copy-button";
 import { HotPartRow } from "@/components/hot-part-row";
 import { hotPartsCollapsed, setHotPartsCollapsed } from "./actions";
+
+/** Order of the part list: ?order=az (part number A–Z), ?order=brand (brand A–Z, no brand last), else newest added first. */
+type PartOrder = "new" | "az" | "brand";
+const byText = new Intl.Collator("en", { numeric: true, sensitivity: "base" }).compare;
+
+function orderParts(parts: HotPart[], order: PartOrder): HotPart[] {
+  // The list arrives newest first, and sort() is stable, so ties keep that order.
+  if (order === "az") return [...parts].sort((a, b) => byText(a.part_number, b.part_number));
+  if (order === "brand") {
+    return [...parts].sort((a, b) => {
+      if (!a.brand !== !b.brand) return a.brand ? -1 : 1;
+      return byText(a.brand ?? "", b.brand ?? "") || byText(a.part_number, b.part_number);
+    });
+  }
+  return parts;
+}
 
 /** Chevron button that folds the add box and part list away, or opens them. */
 function CollapseButton({ collapsed }: { collapsed: boolean }) {
@@ -84,7 +100,8 @@ function MatchCard({ m }: { m: HotMatch }) {
 
 async function HotParts({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   await requireUser("ebay");
-  const { part: partParam, sort: sortParam } = await searchParams;
+  const { part: partParam, sort: sortParam, order: orderParam } = await searchParams;
+  const order: PartOrder = orderParam === "az" || orderParam === "brand" ? orderParam : "new";
   const sort = listingSort(sortParam);
   const collapsed = await hotPartsCollapsed();
   const supabase = await createSupabaseServerClient();
@@ -96,8 +113,8 @@ async function HotParts({ searchParams }: { searchParams: Promise<Record<string,
   if (error) ({ data, error } = await load("id, part_number, normalized, note, enabled"));
   if (error) return <p className={ui.alert}>Couldn&apos;t load your part numbers. Try again in a minute.</p>;
   // Hidden (paused) parts go to the bottom of the list and aren't searched.
-  const live = (data ?? []).filter((p) => p.enabled !== false);
-  const hidden = (data ?? []).filter((p) => p.enabled === false);
+  const live = orderParts((data ?? []).filter((p) => p.enabled !== false), order);
+  const hidden = orderParts((data ?? []).filter((p) => p.enabled === false), order);
   const parts = [...live, ...hidden];
   const copyText = parts
     .map((p) => [p.part_number, p.brand, p.note].filter(Boolean).join(" · "))
@@ -109,8 +126,12 @@ async function HotParts({ searchParams }: { searchParams: Promise<Record<string,
   const rows = (picked ? matches.filter((m) => m.parts.includes(picked.part_number)) : matches)
     .sort(compareListings<HotMatch>(sort, (m) => m.date))
     .slice(0, 200);
-  const href = (p: { part?: string | null; sort?: string }) =>
-    tabHref("/ebay/parts", { part: p.part === undefined ? picked?.normalized : p.part, sort: (p.sort ?? sort) === "price" ? "price" : null });
+  const href = (p: { part?: string | null; sort?: string; order?: PartOrder }) =>
+    tabHref("/ebay/parts", {
+      part: p.part === undefined ? picked?.normalized : p.part,
+      sort: (p.sort ?? sort) === "price" ? "price" : null,
+      order: (p.order ?? order) === "new" ? null : (p.order ?? order),
+    });
 
   return (
     <>
@@ -127,6 +148,17 @@ async function HotParts({ searchParams }: { searchParams: Promise<Record<string,
         {collapsed ? null : parts.length === 0 ? (
           <p className="text-[14px] text-muted">No part numbers yet. Add one above to see every listing that mentions it.</p>
         ) : (
+          <>
+          {parts.length > 1 && (
+            <SortChoices
+              label="Sort part list"
+              options={[
+                { label: "Newest", href: href({ order: "new" }), on: order === "new" },
+                { label: "A–Z", href: href({ order: "az" }), on: order === "az" },
+                ...(brandColumn ? [{ label: "Brand", href: href({ order: "brand" }), on: order === "brand" }] : []),
+              ]}
+            />
+          )}
           <ul className="flex flex-col divide-y divide-line">
             {parts.map((p) => {
               const on = picked?.id === p.id;
@@ -142,6 +174,7 @@ async function HotParts({ searchParams }: { searchParams: Promise<Record<string,
               );
             })}
           </ul>
+          </>
         )}
         {!collapsed && !brandColumn && (
           <p className="text-[13px] text-muted">To save brands, run migration 0013 in Supabase.</p>
