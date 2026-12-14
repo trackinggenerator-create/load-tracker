@@ -25,7 +25,7 @@ export function CopyButton({ text, label }: { text: string; label: string }) {
 }
 
 /** Small copy icon for one row: copies the text, shows a check for two seconds. */
-export function CopyIconButton({ text, label }: { text: string; label: string }) {
+export function CopyIconButton({ text, label, className = "" }: { text: string; label: string; className?: string }) {
   const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
 
   async function copy() {
@@ -45,7 +45,7 @@ export function CopyIconButton({ text, label }: { text: string; label: string })
       onClick={copy}
       aria-label={shown}
       title={shown}
-      className={`flex size-11 flex-none items-center justify-center rounded-full hover:text-fg ${state === "copied" ? "text-ok" : "text-muted"}`}
+      className={`flex size-11 flex-none items-center justify-center rounded-full hover:text-fg ${state === "copied" ? "text-ok" : "text-muted"} ${className}`}
     >
       {state === "copied" ? (
         <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

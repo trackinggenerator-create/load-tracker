@@ -85,12 +85,14 @@ export function HotPartRow({
       {part.part_number}
     </span>
   );
-  const numberClass = "flex min-h-11 min-w-0 flex-1 items-center rounded-[10px] px-2 no-underline";
-  // Two lines: the part number and its copy button on top (so long numbers fit at 375px),
+  const numberClass =
+    "flex min-h-11 min-w-0 flex-1 items-center rounded-[10px] px-2 no-underline sm:order-1 sm:min-h-9 sm:max-w-[45%] sm:flex-none";
+  // Phones: two lines, the part number and its copy button on top (so long numbers fit at 375px),
   // then the brand, listing count and note with Hide, Edit and × below.
+  // From 640px up: one line, in the order number · brand/count/note · copy · Hide · Edit · ×.
   return (
-    <li className={`flex flex-col py-1 ${part.hidden ? "opacity-60" : ""}`}>
-      <div className="flex items-center gap-1">
+    <li className={`flex flex-col py-1 sm:flex-row sm:items-center sm:gap-0.5 sm:py-0.5 ${part.hidden ? "opacity-60" : ""}`}>
+      <div className="flex items-center gap-1 sm:contents">
         {part.hidden ? (
           // A hidden part finds no listings, so there's nothing to open.
           <div className={numberClass}>{number}</div>
@@ -99,20 +101,20 @@ export function HotPartRow({
             {number}
           </Link>
         )}
-        <CopyIconButton text={part.part_number} label={`Copy ${part.part_number}`} />
+        <CopyIconButton text={part.part_number} label={`Copy ${part.part_number}`} className="sm:order-3 sm:size-9" />
       </div>
-      <div className="flex items-center gap-0.5">
-        <span className="min-w-0 flex-1 truncate px-2 text-[13px] text-muted">
+      <div className="flex items-center gap-0.5 sm:contents">
+        <span className="min-w-0 flex-1 truncate px-2 text-[13px] text-muted sm:order-2">
           {part.brand && <span className="font-semibold text-fg">{part.brand} · </span>}
           {[part.hidden ? "Hidden" : `${count} ${label}`, part.note].filter(Boolean).join(" · ")}
         </span>
-        <form action={setHotPartHidden}>
+        <form action={setHotPartHidden} className="sm:order-4">
           <input type="hidden" name="id" value={part.id} />
           <input type="hidden" name="hide" value={part.hidden ? "" : "1"} />
           <button
             type="submit"
             aria-label={`${part.hidden ? "Show" : "Hide"} ${part.part_number}`}
-            className="flex min-h-11 items-center rounded-full px-2 text-[14px] font-semibold text-muted hover:text-fg"
+            className="flex min-h-11 items-center rounded-full px-2 text-[14px] font-semibold text-muted hover:text-fg sm:min-h-9"
           >
             {part.hidden ? "Show" : "Hide"}
           </button>
@@ -121,16 +123,16 @@ export function HotPartRow({
           type="button"
           onClick={() => setEditing(true)}
           aria-label={`Edit ${part.part_number}`}
-          className="flex min-h-11 items-center rounded-full px-2 text-[14px] font-semibold text-muted hover:text-fg"
+          className="flex min-h-11 items-center rounded-full px-2 text-[14px] font-semibold text-muted hover:text-fg sm:order-4 sm:min-h-9"
         >
           Edit
         </button>
-        <form action={removeHotPart}>
+        <form action={removeHotPart} className="sm:order-4">
           <input type="hidden" name="id" value={part.id} />
           <button
             type="submit"
             aria-label={`Remove ${part.part_number}`}
-            className="flex size-11 items-center justify-center rounded-full text-[18px] leading-none text-muted hover:text-fg"
+            className="flex size-11 items-center justify-center rounded-full text-[18px] leading-none text-muted hover:text-fg sm:size-9"
           >
             ×
           </button>
