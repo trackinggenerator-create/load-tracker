@@ -1,0 +1,101 @@
+# Saved searches that feed the Alerts tab
+
+The searches live in the watcher's Craigslist and GovDeals accounts, not in this app. Both sites email
+their results to the watcher's Gmail, and the Alerts tab reads those emails (`src/lib/alert-inbox.ts`).
+Update this file whenever the searches change.
+
+## Craigslist
+
+Every search uses the same settings:
+
+- For sale (all), $20 minimum, title only (`srchType=T`)
+- 150 miles around the city's ZIP code
+- Email alerts on
+- Link shape: `https://www.craigslist.org/search/city/<city>?cat=sss&min_price=20&postal=<zip>&query=<words>&radius=150&srchType=T`
+
+Each city has all 6 searches below: 46 cities x 6 = 276 saved searches.
+
+### Search words (changed 2026-12-14)
+
+Craigslist allows at most 180 characters and 16 alternatives per search, so the list is split into 6.
+`|` means "or", quotes keep phrases together, and `-wtb -buy` drops "want to buy" posts. A singular word
+doesn't match its plural, so both are listed where it matters.
+
+1. `cisco|arista|aruba|brocade|mikrotik|ubiquiti|firewall|fortigate|fortinet|"palo alto"|sonicwall|sophos|pfsense|opnsense|"data center switch" -wtb -buy`
+2. `vectorstar|vector|juniper|agilent|keysight|fluke|viavi|ixia|rohde|mellanox|infiniband|dell|emulex|coherent|nvidia -wtb -buy`
+3. `broadcom|amd|intel|marvell|bluefield|ibm|lenovo|synology|coriant|infinera|alcatel|"a10 networks"|"thunder networks"|"f5 networks" -wtb -buy`
+4. `sfp|qsfp|osfp|rdimm|xeon|epyc|threadripper|"u.2"|"enterprise ssd"|connectx|e810|cpu -wtb -buy`
+5. `ram|ddr|ssd|"hard drive"|"hard drives"|harddrives|nand|"fiber optic"|"fiber optics"|"accelerator card"|"accelerator cards"|"adapter card" -wtb -buy`
+6. `"adapter cards"|powerswitch|800g|800gbe|100gbe|200gbe|400gbe|25gbe|25g|supernic|"network card" -wtb -buy`
+
+### Cities
+
+Added 2026-12-14 (first 31):
+
+| City | Link name | ZIP |
+|---|---|---|
+| New York | new-york-ny | 10001 |
+| Los Angeles | los-angeles-ca | 90012 |
+| Chicago | chicago-il | 60601 |
+| Dallas | dallas-tx | 75201 |
+| Houston | houston-tx | 77002 |
+| Austin | austin-tx | 78701 |
+| Atlanta | atlanta-ga | 30303 |
+| Washington DC | washington-dc | 20001 |
+| Miami | miami-fl | 33131 |
+| Tampa | tampa-fl | 33602 |
+| Phoenix | phoenix-az | 85004 |
+| Boston | boston-ma | 02108 |
+| San Francisco | san-francisco-ca | 94103 |
+| Seattle | seattle-wa | 98101 |
+| Portland | portland-or | 97204 |
+| Denver | denver-co | 80202 |
+| Las Vegas | las-vegas-nv | 89101 |
+| Salt Lake City | salt-lake-city-ut | 84101 |
+| Minneapolis | minneapolis-mn | 55401 |
+| Detroit | detroit-mi | 48226 |
+| Columbus | columbus-oh | 43215 |
+| Pittsburgh | pittsburgh-pa | 15222 |
+| Indianapolis | indianapolis-in | 46204 |
+| Kansas City | kansas-city-mo | 64105 |
+| St. Louis | saint-louis-mo | 63101 |
+| Nashville | nashville-tn | 37203 |
+| Charlotte | charlotte-nc | 28202 |
+| Raleigh | raleigh-nc | 27601 |
+| Oklahoma City | oklahoma-city-ok | 73102 |
+| Omaha | omaha-ne | 68102 |
+| New Orleans | new-orleans-la | 70112 |
+
+Added 2026-12-14 (15 more, to fill the gaps the first 31 didn't reach):
+
+| City | Link name | ZIP | Metro population |
+|---|---|---|---|
+| Virginia Beach / Norfolk | norfolk-va | 23510 | 1.8M |
+| Jacksonville | jacksonville-fl | 32202 | 1.7M |
+| Memphis | memphis-tn | 38103 | 1.3M |
+| Fresno | fresno-ca | 93721 | 1.2M |
+| Buffalo (also covers Rochester) | buffalo-ny | 14202 | 1.2M |
+| Honolulu | honolulu-hi | 96813 | 1.0M |
+| Albuquerque | albuquerque-nm | 87102 | 0.9M |
+| Knoxville | knoxville-tn | 37902 | 0.9M |
+| El Paso | el-paso-tx | 79901 | 0.9M |
+| Charleston SC | charleston-sc | 29401 | 0.85M |
+| Boise | boise-id | 83702 | 0.8M |
+| Little Rock | little-rock-ar | 72201 | 0.75M |
+| Wichita | wichita-ks | 67202 | 0.65M |
+| Spokane | spokane-wa | 99201 | 0.6M |
+| Anchorage | anchorage-ak | 99501 | 0.4M |
+
+Already reached by the 150 miles, so no search of their own: Philadelphia, Baltimore, Richmond, San Diego,
+Inland Empire, Sacramento, San Jose, San Antonio, Orlando, Cincinnati, Cleveland, Milwaukee, Louisville,
+Tucson, Hartford, Providence, Tulsa, Des Moines, Madison, Columbia SC, Birmingham, Grand Rapids.
+
+Overlapping circles (Dallas, Austin and Houston, say) email some listings twice; the app saves each once.
+
+## GovDeals
+
+Saved searches seen in GovDeals' alert emails (December 2026): `firewall`, `network switch`, `server`, `sfp`.
+These haven't been changed to the new word list yet.
+
+GovDeals' emails only say how many new items each search found, so the Alerts tab shows one entry per search
+per day ("7 new on GovDeals for "server"") that opens GovDeals' newest results for those words.

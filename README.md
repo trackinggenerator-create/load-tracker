@@ -51,6 +51,9 @@ customers.
   (read-only, never changes the mailbox) with `ALERTS_GMAIL_USER` and `ALERTS_GMAIL_APP_PASSWORD`, at most
   every 15 minutes, and remembers the last email read. `src/lib/alert-email.ts` pulls listing links out of
   each email, and only uses emails whose DKIM or DMARC check passed for govdeals.com or craigslist.org.
+  GovDeals' saved-search emails (since Dec 2026) list no items, only "7 new assets" per search behind
+  tracking links, so each search becomes one entry ("7 new on GovDeals for "server"") that opens GovDeals'
+  newest results for those words. Craigslist searches and cities in use are listed in `docs/craigslist-searches.md`.
   Emails it can't read are counted on the page and logged with their subject (Vercel > Logs). Sites with
   no API or email alerts (Facebook Marketplace, OfferUp) aren't read: no scraping.
 - **Search** on the Alerts and Forums tabs (`?q=`, `src/lib/listing-search.ts`): every word must appear in the

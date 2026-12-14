@@ -178,6 +178,8 @@ export function parseAlertEmail(email: AlertEmail): AlertListing[] {
       text: near,
     });
   }
+  // GovDeals' saved-search emails (since Dec 2026) list no items, only "7 new assets" per search: one entry each.
+  if (source === "govdeals" && byId.size === 0 && email.html) return govdealsSearchCounts(email);
   // Craigslist alerts link back to their search (/search/area/<city>?…): name that city on each listing,
   // since the listing links no longer carry it and "Northwest" alone could be any city.
   const area = source === "craigslist" ? searchArea(pieces.map((p) => p.href)) : null;
@@ -187,6 +189,36 @@ export function parseAlertEmail(email: AlertEmail): AlertListing[] {
     title: l.title || `${alertSources[source].name} listing ${l.item_id}`,
     location: withArea(l.location, area),
   }));
+}
+
+/**
+ * GovDeals "New Assets From Your Saved Search" emails name each saved search and how many items it found
+ * ("'network switch'" … "7 new assets"); every link is a click-tracking redirect, so there's no item to save.
+ * Each search becomes one entry that opens GovDeals' newest results for it, once per search per email day.
+ */
+export function govdealsSearchCounts(email: AlertEmail): AlertListing[] {
+  const day = email.date && !Number.isNaN(email.date.getTime()) ? email.date.toISOString() : null;
+  const out = new Map<string, AlertListing>();
+  const html = (email.html ?? "").replace(/&#39;|&#x27;|&apos;/gi, "'").replace(/&quot;/gi, '"').replace(/&amp;/gi, "&");
+  for (const m of html.matchAll(/<strong>\s*'([^'<]{1,80})'\s*<\/strong>[\s\S]{0,2000}?<a\b[^>]*>\s*(\d{1,5})\s+new\s+assets?\s*<\/a>/gi)) {
+    const words = m[1].replace(/\s+/g, " ").trim();
+    const count = Number(m[2]);
+    if (!words || !count) continue;
+    const item_id = `search-${(day ?? "").slice(0, 10)}-${words.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`.slice(0, 100);
+    const title = `${count} new on GovDeals for "${words}"`;
+    out.set(item_id, {
+      source: "govdeals",
+      item_id,
+      title,
+      url: `https://www.govdeals.com/en/search?kWord=${encodeURIComponent(words)}&sf=latestonline&so=desc`,
+      price: null,
+      location: null,
+      alert_name: email.subject ? email.subject.slice(0, 200) : null,
+      emailed_at: day,
+      text: title,
+    });
+  }
+  return [...out.values()];
 }
 
 /** Craigslist area slugs whose display name isn't just the slug with a capital. */
