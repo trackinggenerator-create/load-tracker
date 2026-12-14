@@ -216,7 +216,7 @@ const areaNames: Record<string, string> = {
  *   /search/area/dallas?…            → "Dallas"
  *   /search/city/san-antonio-tx?…    → "San Antonio"
  *   dallas.craigslist.org/search/…   → "Dallas"
- * A search with a radius (radius= or search_distance=) reaches other cities, so it becomes "near Dallas".
+ * A radius search (a /search/city/ link, a ZIP code, or radius=) reaches other cities, so it becomes "near Dallas".
  */
 export function searchArea(hrefs: string[]): string | null {
   for (const raw of hrefs) {
@@ -232,11 +232,13 @@ export function searchArea(hrefs: string[]): string | null {
     const city = url.pathname.match(/^\/search\/city\/([a-z-]{2,40})\b/i)?.[1]?.toLowerCase();
     const sub = url.hostname.toLowerCase().match(/^([a-z]{2,30})\.craigslist\.org$/)?.[1];
     if (area) name = areaNames[area] ?? titleCase(area);
-    else if (city) name = titleCase(city.replace(/-[a-z]{2}$/, "").replace(/-/g, " "));
+    else if (city) name = city === "washington-dc" ? "Washington DC" : titleCase(city.replace(/-[a-z]{2}$/, "").replace(/-/g, " "));
     else if (sub && sub !== "www" && sub !== "accounts") name = areaNames[sub] ?? titleCase(sub);
     if (!name) continue;
+    // Radius searches: alert emails link to /search/city/<city>-<st>?postal=… without the miles, so a ZIP code counts too.
     const miles = Number(url.searchParams.get("radius") ?? url.searchParams.get("search_distance") ?? 0);
-    return miles > 0 ? `near ${name}` : name;
+    const radius = miles > 0 || Boolean(city) || url.searchParams.has("postal");
+    return radius ? `near ${name}` : name;
   }
   return null;
 }

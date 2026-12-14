@@ -21,6 +21,8 @@ function byEmailed(a: AlertRow, b: AlertRow) {
 }
 
 export const metadata: Metadata = { title: "Alert listings" };
+/** A check can read up to 150 alert emails from Gmail. */
+export const maxDuration = 60;
 
 function Setup() {
   return (

@@ -11,8 +11,8 @@ const NOW_MS = 60_000;
 const KEEP_DAYS = 90;
 /** On the first check (or if Gmail renumbers its emails), look back this far. */
 const FIRST_LOOK_DAYS = 7;
-/** Emails read per check, oldest first; the rest wait for the next check. */
-const MAX_EMAILS = 40;
+/** Emails read per check, oldest first; the rest wait for the next check. 62 Craigslist searches send about 100 a day. */
+const MAX_EMAILS = 150;
 
 export type InboxStatus = {
   configured: boolean;
