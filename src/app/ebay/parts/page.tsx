@@ -7,19 +7,25 @@ import { findHotMatches, type HotMatch, type HotPart } from "@/lib/hot-parts";
 import { compareListings, listingSort, tabHref } from "@/lib/listing-search";
 import { EbayShell } from "@/components/ebay-shell";
 import { HotPartForm } from "@/components/hot-part-form";
-import { SortChoices, SortLinks } from "@/components/sort-links";
+import { SortLinks } from "@/components/sort-links";
+import { SortSelect } from "@/components/sort-select";
 import { TimeAgo } from "@/components/time-ago";
 import { ui } from "@/components/ui";
 import { CopyButton } from "@/components/copy-button";
 import { HotPartRow } from "@/components/hot-part-row";
 import { hotPartsCollapsed, setHotPartsCollapsed } from "./actions";
 
-/** Order of the part list: ?order=az (part number A–Z), ?order=brand (brand A–Z, no brand last), else newest added first. */
-type PartOrder = "new" | "az" | "brand";
+/**
+ * Order of the part list: ?order=az (part number A–Z), ?order=brand (brand A–Z, no brand last),
+ * ?order=listings (most listings first), else newest added first.
+ */
+type PartOrder = "new" | "az" | "brand" | "listings";
+const partOrders: PartOrder[] = ["new", "listings", "az", "brand"];
 const byText = new Intl.Collator("en", { numeric: true, sensitivity: "base" }).compare;
 
-function orderParts(parts: HotPart[], order: PartOrder): HotPart[] {
+function orderParts(parts: HotPart[], order: PartOrder, count: (p: HotPart) => number): HotPart[] {
   // The list arrives newest first, and sort() is stable, so ties keep that order.
+  if (order === "listings") return [...parts].sort((a, b) => count(b) - count(a));
   if (order === "az") return [...parts].sort((a, b) => byText(a.part_number, b.part_number));
   if (order === "brand") {
     return [...parts].sort((a, b) => {
@@ -101,7 +107,7 @@ function MatchCard({ m }: { m: HotMatch }) {
 async function HotParts({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   await requireUser("ebay");
   const { part: partParam, sort: sortParam, order: orderParam } = await searchParams;
-  const order: PartOrder = orderParam === "az" || orderParam === "brand" ? orderParam : "new";
+  const order: PartOrder = partOrders.find((o) => o === orderParam) ?? "new";
   const sort = listingSort(sortParam);
   const collapsed = await hotPartsCollapsed();
   const supabase = await createSupabaseServerClient();
@@ -115,29 +121,40 @@ async function HotParts({ searchParams }: { searchParams: Promise<Record<string,
   if (error) ({ data, error } = await load("id, part_number, normalized, note, enabled"));
   if (error) return <p className={ui.alert}>Couldn&apos;t load your part numbers. Try again in a minute.</p>;
   // Hidden (paused) parts go to the bottom of the list and aren't searched.
-  const live = orderParts((data ?? []).filter((p) => p.enabled !== false), order);
-  const hidden = orderParts((data ?? []).filter((p) => p.enabled === false), order);
+  const unordered = (data ?? []).filter((p) => p.enabled !== false);
+  const { matches, failed } = await findHotMatches(supabase, unordered);
+  const count = (p: HotPart) => matches.filter((m) => m.parts.includes(p.part_number)).length;
+  const live = orderParts(unordered, order, count);
+  const hidden = orderParts((data ?? []).filter((p) => p.enabled === false), order, count);
   const parts = [...live, ...hidden];
   const favorites = parts.filter((p) => p.favorite);
   const copyText = parts
     .map((p) => [p.part_number, p.brand, p.note].filter(Boolean).join(" · "))
     .join("\n");
-  const { matches, failed } = await findHotMatches(supabase, live);
 
-  const picked = live.find((p) => p.normalized === (Array.isArray(partParam) ? partParam[0] : partParam)) ?? null;
-  const count = (p: HotPart) => matches.filter((m) => m.parts.includes(p.part_number)).length;
-  const rows = (picked ? matches.filter((m) => m.parts.includes(picked.part_number)) : matches)
+  // Selected parts (tap to add or remove one); listings below show only theirs.
+  const wanted = new Set((Array.isArray(partParam) ? partParam.join(",") : (partParam ?? "")).split(",").filter(Boolean));
+  const picked = live.filter((p) => wanted.has(p.normalized));
+  const pickedIds = new Set(picked.map((p) => p.id));
+  const pickedNumbers = new Set(picked.map((p) => p.part_number));
+  const rows = (picked.length > 0 ? matches.filter((m) => m.parts.some((n) => pickedNumbers.has(n))) : matches)
     .sort(compareListings<HotMatch>(sort, (m) => m.date))
     .slice(0, 200);
-  const href = (p: { part?: string | null; sort?: string; order?: PartOrder }) =>
+  const href = (p: { part?: string[]; sort?: string; order?: PartOrder }) =>
     tabHref("/ebay/parts", {
-      part: p.part === undefined ? picked?.normalized : p.part,
+      part: (p.part ?? picked.map((x) => x.normalized)).join(",") || null,
       sort: (p.sort ?? sort) === "price" ? "price" : null,
       order: (p.order ?? order) === "new" ? null : (p.order ?? order),
     });
+  const pickedLabel =
+    picked.length === 0
+      ? null
+      : picked.length <= 3
+      ? picked.map((x) => x.part_number).join(", ")
+      : `${picked.length} selected parts`;
 
   const row = (p: HotPart) => {
-    const on = picked?.id === p.id;
+    const on = pickedIds.has(p.id);
     return (
       <HotPartRow
         key={p.id}
@@ -151,7 +168,7 @@ async function HotParts({ searchParams }: { searchParams: Promise<Record<string,
         }}
         count={count(p)}
         on={on}
-        href={href({ part: on ? null : p.normalized })}
+        href={href({ part: on ? picked.filter((x) => x.id !== p.id).map((x) => x.normalized) : [...picked.map((x) => x.normalized), p.normalized] })}
         brandColumn={brandColumn}
       />
     );
@@ -186,27 +203,32 @@ async function HotParts({ searchParams }: { searchParams: Promise<Record<string,
           <p className="text-[14px] text-muted">No part numbers yet. Add one above to see every listing that mentions it.</p>
         ) : (
           <>
-          {(parts.length > 1 || picked) && (
-            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+          {(parts.length > 1 || picked.length > 0) && (
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
               {parts.length > 1 ? (
-                <SortChoices
+                <SortSelect
                   label="Sort part list"
+                  value={order}
                   options={[
-                    { label: "Newest", href: href({ order: "new" }), on: order === "new" },
-                    { label: "A–Z", href: href({ order: "az" }), on: order === "az" },
-                    ...(brandColumn ? [{ label: "Brand", href: href({ order: "brand" }), on: order === "brand" }] : []),
+                    { value: "new", label: "Newest added", href: href({ order: "new" }) },
+                    { value: "listings", label: "Most listings", href: href({ order: "listings" }) },
+                    { value: "az", label: "A–Z", href: href({ order: "az" }) },
+                    ...(brandColumn ? [{ value: "brand", label: "Brand", href: href({ order: "brand" }) }] : []),
                   ]}
                 />
               ) : (
                 <span />
               )}
-              {/* Only while a part is tapped: back to listings for every part. */}
-              {picked && (
-                <Link href={href({ part: null })} className={`${ui.secondary} w-fit`}>
-                  Unselect all
+              {/* Only while parts are selected: back to listings for every part. */}
+              {picked.length > 0 && (
+                <Link href={href({ part: [] })} className={`${ui.secondary} w-fit`}>
+                  Unselect all ({picked.length})
                 </Link>
               )}
             </div>
+          )}
+          {parts.length > 1 && picked.length === 0 && (
+            <p className="-mt-1 text-[13px] text-muted">Tap parts to see only their listings below; tap again to unselect.</p>
           )}
           <ul className="flex flex-col divide-y divide-line">
             {parts.map(row)}
@@ -225,11 +247,11 @@ async function HotParts({ searchParams }: { searchParams: Promise<Record<string,
         <>
           <div className="flex flex-col gap-1">
             <h2 className="text-[15px] font-black">
-              {picked ? `Listings with ${picked.part_number}` : "Listings with any hot part"}{" "}
+              {pickedLabel ? `Listings with ${pickedLabel}` : "Listings with any hot part"}{" "}
               <span className="font-semibold text-muted">({rows.length})</span>
             </h2>
-            {picked && (
-              <Link href={href({ part: null })} className="w-fit text-[14px] font-semibold">
+            {picked.length > 0 && (
+              <Link href={href({ part: [] })} className="w-fit text-[14px] font-semibold">
                 Unselect all
               </Link>
             )}
@@ -238,7 +260,7 @@ async function HotParts({ searchParams }: { searchParams: Promise<Record<string,
           {failed > 0 && <p className={ui.alert}>Some sources couldn&apos;t be searched just now. Reload to try again.</p>}
           {rows.length === 0 ? (
             <p className={`${ui.card} p-6 text-center text-[14px] text-muted`}>
-              No listings mention {picked ? "this part number" : "these part numbers"} yet. New ones show up here as the watchers find them.
+              No listings mention {picked.length === 1 ? "this part number" : "these part numbers"} yet. New ones show up here as the watchers find them.
             </p>
           ) : (
             <ul className="flex flex-col gap-3">

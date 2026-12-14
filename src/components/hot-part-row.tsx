@@ -119,7 +119,7 @@ export function HotPartRow({
           // A hidden part finds no listings, so there's nothing to open.
           <div className={numberClass}>{number}</div>
         ) : (
-          <Link href={href} aria-current={on ? "true" : undefined} className={`${numberClass} ${on ? "bg-surface-2" : ""}`}>
+          <Link href={href} aria-current={on ? "true" : undefined} className={`${numberClass} ${on ? "bg-accent/10 ring-2 ring-inset ring-accent" : ""}`}>
             {number}
           </Link>
         )}
