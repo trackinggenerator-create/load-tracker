@@ -56,6 +56,10 @@ customers.
 - **Search** on the Alerts and Forums tabs (`?q=`, `src/lib/listing-search.ts`): every word must appear in the
   title, location, or the alert name (Alerts) or post text (Forums). Craigslist listings name the city of the
   saved search they came from ("Northwest · Dallas"), read from the alert email's link to that search.
+- **Hot parts tab** (`/ebay/parts`, the `ebay_part_numbers` table from migration 0009): part numbers to hunt. The tab
+  searches every scraped table at view time (eBay listings, alert emails, forum posts), comparing without dashes,
+  spaces or capitals, so a part added today also finds older listings. A new scraper gets searched by adding one
+  entry to `sources` in `src/lib/hot-parts.ts`.
 - **Ignore words tab** (`/ebay/ignore`, migration 0012): words and phrases that hide listings on the Alerts
   and Forums tabs when they appear in the title (whole words, any capitals; `src/lib/ignore-words.ts`). A
   listing that matches a watched part number is never hidden, and each tab has a "Show them" link.
