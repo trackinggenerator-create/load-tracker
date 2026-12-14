@@ -3,11 +3,33 @@
 import Link from "next/link";
 import { useActionState, useState } from "react";
 import { useFormStatus } from "react-dom";
-import { removeHotPart, setHotPartHidden, updateHotPart, type PartResult } from "@/app/ebay/parts/actions";
+import { removeHotPart, setHotPartFavorite, setHotPartHidden, updateHotPart, type PartResult } from "@/app/ebay/parts/actions";
 import { CopyIconButton } from "./copy-button";
 import { ui } from "./ui";
 
-type Part = { id: string; part_number: string; brand: string | null; note: string | null; hidden: boolean };
+/** favorite is null until migration 0014 adds the column; then the heart shows. */
+type Part = { id: string; part_number: string; brand: string | null; note: string | null; hidden: boolean; favorite: boolean | null };
+
+/** Heart button: filled when the part is a favorite. */
+function HeartButton({ id, partNumber, favorite }: { id: string; partNumber: string; favorite: boolean }) {
+  return (
+    <form action={setHotPartFavorite} className="sm:order-3">
+      <input type="hidden" name="id" value={id} />
+      <input type="hidden" name="favorite" value={favorite ? "" : "1"} />
+      <button
+        type="submit"
+        aria-pressed={favorite}
+        aria-label={favorite ? `Remove ${partNumber} from favorites` : `Add ${partNumber} to favorites`}
+        title={favorite ? "Remove from favorites" : "Add to favorites"}
+        className={`flex size-11 flex-none items-center justify-center rounded-full sm:size-9 ${favorite ? "text-bad" : "text-muted hover:text-fg"}`}
+      >
+        <svg viewBox="0 0 24 24" className="size-5" fill={favorite ? "currentColor" : "none"} stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true">
+          <path d="M12 20.5s-7.5-4.6-9.2-9.4C1.6 7.7 3.8 4.5 7.2 4.5c2 0 3.6 1.1 4.8 2.8 1.2-1.7 2.8-2.8 4.8-2.8 3.4 0 5.6 3.2 4.4 6.6-1.7 4.8-9.2 9.4-9.2 9.4z" />
+        </svg>
+      </button>
+    </form>
+  );
+}
 
 function SaveButton() {
   const { pending } = useFormStatus();
@@ -18,7 +40,7 @@ function SaveButton() {
   );
 }
 
-/** One hot part: tap to see its listings, copy its number, Hide to pause it, Edit to change it, × to remove it. */
+/** One hot part: tap to see its listings, heart it, copy its number, Hide to pause it, Edit to change it, × to remove it. */
 export function HotPartRow({
   part,
   count,
@@ -101,6 +123,7 @@ export function HotPartRow({
             {number}
           </Link>
         )}
+        {part.favorite !== null && <HeartButton id={part.id} partNumber={part.part_number} favorite={part.favorite} />}
         <CopyIconButton text={part.part_number} label={`Copy ${part.part_number}`} className="sm:order-3 sm:size-9" />
       </div>
       <div className="flex items-center gap-0.5 sm:contents">

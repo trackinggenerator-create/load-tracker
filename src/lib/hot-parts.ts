@@ -3,7 +3,7 @@ import { alertSources, type AlertSource } from "@/lib/alert-email";
 import { forumSources, normalizePart, type ForumSource } from "@/lib/forum-feed";
 
 /** A watched part number, as stored in ebay_part_numbers. */
-export type HotPart = { id: string; part_number: string; normalized: string; note: string | null; brand?: string | null; enabled?: boolean };
+export type HotPart = { id: string; part_number: string; normalized: string; note: string | null; brand?: string | null; enabled?: boolean; favorite?: boolean };
 
 /** One listing from any scraped source that mentions a hot part. */
 export type HotMatch = {

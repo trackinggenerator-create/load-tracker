@@ -107,8 +107,10 @@ async function HotParts({ searchParams }: { searchParams: Promise<Record<string,
   const supabase = await createSupabaseServerClient();
   const load = (cols: string) =>
     supabase.from("ebay_part_numbers").select(cols).order("created_at", { ascending: false }).returns<HotPart[]>();
-  // The brand column comes from migration 0013; until it runs, load the list without it.
-  let { data, error } = await load("id, part_number, normalized, note, brand, enabled");
+  // brand comes from migration 0013 and favorite from 0014; until they run, load the list without them.
+  let { data, error } = await load("id, part_number, normalized, note, brand, enabled, favorite");
+  const favoriteColumn = !error;
+  if (error) ({ data, error } = await load("id, part_number, normalized, note, brand, enabled"));
   const brandColumn = !error;
   if (error) ({ data, error } = await load("id, part_number, normalized, note, enabled"));
   if (error) return <p className={ui.alert}>Couldn&apos;t load your part numbers. Try again in a minute.</p>;
@@ -116,6 +118,7 @@ async function HotParts({ searchParams }: { searchParams: Promise<Record<string,
   const live = orderParts((data ?? []).filter((p) => p.enabled !== false), order);
   const hidden = orderParts((data ?? []).filter((p) => p.enabled === false), order);
   const parts = [...live, ...hidden];
+  const favorites = parts.filter((p) => p.favorite);
   const copyText = parts
     .map((p) => [p.part_number, p.brand, p.note].filter(Boolean).join(" · "))
     .join("\n");
@@ -133,8 +136,42 @@ async function HotParts({ searchParams }: { searchParams: Promise<Record<string,
       order: (p.order ?? order) === "new" ? null : (p.order ?? order),
     });
 
+  const row = (p: HotPart) => {
+    const on = picked?.id === p.id;
+    return (
+      <HotPartRow
+        key={p.id}
+        part={{
+          id: p.id,
+          part_number: p.part_number,
+          brand: p.brand ?? null,
+          note: p.note,
+          hidden: p.enabled === false,
+          favorite: favoriteColumn ? Boolean(p.favorite) : null,
+        }}
+        count={count(p)}
+        on={on}
+        href={href({ part: on ? null : p.normalized })}
+        brandColumn={brandColumn}
+      />
+    );
+  };
+
   return (
     <>
+      {/* Favorites: hearted parts, also in the full list below. Folded away with it. */}
+      {favoriteColumn && !collapsed && parts.length > 0 && (
+        <section className={`${ui.card} flex flex-col gap-3 p-4`}>
+          <h2 className="text-[15px] font-black">
+            Favorites <span className="font-semibold text-muted">({favorites.length})</span>
+          </h2>
+          {favorites.length === 0 ? (
+            <p className="text-[14px] text-muted">Tap the heart on a part below to keep it here.</p>
+          ) : (
+            <ul className="flex flex-col divide-y divide-line">{favorites.map(row)}</ul>
+          )}
+        </section>
+      )}
       <section className={`${ui.card} flex flex-col gap-3 ${collapsed ? "px-4 py-2" : "p-4"}`}>
         <div className="flex items-center justify-between gap-3">
           <h2 className="text-[15px] font-black">
@@ -172,24 +209,15 @@ async function HotParts({ searchParams }: { searchParams: Promise<Record<string,
             </div>
           )}
           <ul className="flex flex-col divide-y divide-line">
-            {parts.map((p) => {
-              const on = picked?.id === p.id;
-              return (
-                <HotPartRow
-                  key={p.id}
-                  part={{ id: p.id, part_number: p.part_number, brand: p.brand ?? null, note: p.note, hidden: p.enabled === false }}
-                  count={count(p)}
-                  on={on}
-                  href={href({ part: on ? null : p.normalized })}
-                  brandColumn={brandColumn}
-                />
-              );
-            })}
+            {parts.map(row)}
           </ul>
           </>
         )}
         {!collapsed && !brandColumn && (
           <p className="text-[13px] text-muted">To save brands, run migration 0013 in Supabase.</p>
+        )}
+        {!collapsed && !favoriteColumn && (
+          <p className="text-[13px] text-muted">To favorite parts with a heart, run migration 0014 in Supabase.</p>
         )}
       </section>
 

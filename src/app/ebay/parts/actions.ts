@@ -109,3 +109,13 @@ export async function setHotPartsCollapsed(form: FormData) {
     store.delete({ name: COLLAPSED_COOKIE, path: "/ebay/parts" });
   }
 }
+
+/** Hearts (favorites) or un-hearts one part. Needs migration 0014. */
+export async function setHotPartFavorite(form: FormData) {
+  await requireUser("ebay");
+  const id = String(form.get("id") ?? "");
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return;
+  const supabase = await createSupabaseServerClient();
+  await supabase.from("ebay_part_numbers").update({ favorite: form.get("favorite") === "1" }).eq("id", id);
+  refresh();
+}
