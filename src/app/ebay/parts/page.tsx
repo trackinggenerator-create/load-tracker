@@ -149,15 +149,27 @@ async function HotParts({ searchParams }: { searchParams: Promise<Record<string,
           <p className="text-[14px] text-muted">No part numbers yet. Add one above to see every listing that mentions it.</p>
         ) : (
           <>
-          {parts.length > 1 && (
-            <SortChoices
-              label="Sort part list"
-              options={[
-                { label: "Newest", href: href({ order: "new" }), on: order === "new" },
-                { label: "A–Z", href: href({ order: "az" }), on: order === "az" },
-                ...(brandColumn ? [{ label: "Brand", href: href({ order: "brand" }), on: order === "brand" }] : []),
-              ]}
-            />
+          {(parts.length > 1 || picked) && (
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+              {parts.length > 1 ? (
+                <SortChoices
+                  label="Sort part list"
+                  options={[
+                    { label: "Newest", href: href({ order: "new" }), on: order === "new" },
+                    { label: "A–Z", href: href({ order: "az" }), on: order === "az" },
+                    ...(brandColumn ? [{ label: "Brand", href: href({ order: "brand" }), on: order === "brand" }] : []),
+                  ]}
+                />
+              ) : (
+                <span />
+              )}
+              {/* Only while a part is tapped: back to listings for every part. */}
+              {picked && (
+                <Link href={href({ part: null })} className={`${ui.secondary} w-fit`}>
+                  Unselect all
+                </Link>
+              )}
+            </div>
           )}
           <ul className="flex flex-col divide-y divide-line">
             {parts.map((p) => {
@@ -190,7 +202,7 @@ async function HotParts({ searchParams }: { searchParams: Promise<Record<string,
             </h2>
             {picked && (
               <Link href={href({ part: null })} className="w-fit text-[14px] font-semibold">
-                Show all hot parts
+                Unselect all
               </Link>
             )}
           </div>
