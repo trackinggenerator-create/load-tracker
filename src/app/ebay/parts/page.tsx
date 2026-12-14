@@ -122,8 +122,13 @@ async function HotParts({ searchParams }: { searchParams: Promise<Record<string,
   if (error) return <p className={ui.alert}>Couldn&apos;t load your part numbers. Try again in a minute.</p>;
   // Hidden (paused) parts go to the bottom of the list and aren't searched.
   const unordered = (data ?? []).filter((p) => p.enabled !== false);
-  const { matches, failed } = await findHotMatches(supabase, unordered);
-  const count = (p: HotPart) => matches.filter((m) => m.parts.includes(p.part_number)).length;
+  // Hidden parts are searched too, only so their rows can show a count; their listings stay out of the list below.
+  const { matches: allMatches, failed } = await findHotMatches(supabase, data ?? []);
+  const count = (p: HotPart) => allMatches.filter((m) => m.parts.includes(p.part_number)).length;
+  const liveNumbers = new Set(unordered.map((p) => p.part_number));
+  const matches = allMatches
+    .map((m) => ({ ...m, parts: m.parts.filter((n) => liveNumbers.has(n)) }))
+    .filter((m) => m.parts.length > 0);
   const live = orderParts(unordered, order, count);
   const hidden = orderParts((data ?? []).filter((p) => p.enabled === false), order, count);
   const parts = [...live, ...hidden];

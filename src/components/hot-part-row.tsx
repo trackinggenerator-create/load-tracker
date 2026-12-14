@@ -129,7 +129,7 @@ export function HotPartRow({
       <div className="flex items-center gap-0.5 sm:contents">
         <span className="min-w-0 flex-1 truncate px-2 text-[13px] text-muted sm:order-2">
           {part.brand && <span className="font-semibold text-fg">{part.brand} · </span>}
-          {[part.hidden ? "Hidden" : `${count} ${label}`, part.note].filter(Boolean).join(" · ")}
+          {[part.hidden && "Hidden", `${count} ${label}`, part.note].filter(Boolean).join(" · ")}
         </span>
         <form action={setHotPartHidden} className="sm:order-4">
           <input type="hidden" name="id" value={part.id} />
