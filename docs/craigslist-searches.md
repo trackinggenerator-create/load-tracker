@@ -23,7 +23,8 @@ Craigslist allows at most 180 characters and 16 alternatives per search, so the 
 doesn't match its plural, so both are listed where it matters.
 
 1. `cisco|arista|aruba|brocade|mikrotik|ubiquiti|firewall|fortigate|fortinet|"palo alto"|sonicwall|sophos|pfsense|opnsense|"data center switch" -wtb -buy`
-2. `vectorstar|vector|juniper|agilent|keysight|fluke|viavi|ixia|rohde|mellanox|infiniband|dell|emulex|coherent|nvidia -wtb -buy`
+2. `vectorstar|vector|juniper|agilent|keysight|fluke|viavi|ixia|rohde|mellanox|infiniband|emulex|coherent|nvidia -wtb -buy`
+   ("dell" was taken out on 2026-12-15: it brought in about 1,300 listings a day.)
 3. `broadcom|amd|intel|marvell|bluefield|ibm|lenovo|synology|coriant|infinera|alcatel|"a10 networks"|"thunder networks"|"f5 networks" -wtb -buy`
 4. `sfp|qsfp|osfp|rdimm|xeon|epyc|threadripper|"u.2"|"enterprise ssd"|connectx|e810|cpu -wtb -buy`
 5. `ram|ddr|ssd|"hard drive"|"hard drives"|harddrives|nand|"fiber optic"|"fiber optics"|"accelerator card"|"accelerator cards"|"adapter card" -wtb -buy`
