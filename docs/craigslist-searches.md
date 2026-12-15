@@ -122,11 +122,22 @@ per day ("7 new on GovDeals for "server"") that opens GovDeals' newest results f
 
 ## eBay
 
-39 saved searches on the eBay watcher account (set up 2026-12-14), email alerts on for all of them. eBay turned
-down our API request, so for now eBay feeds the Alerts tab the same way Craigslist does: through its emails.
+53 saved searches on the eBay watcher account, email alerts on for all of them. eBay turned down our API
+request, so for now eBay feeds the Alerts tab the same way Craigslist does: through its emails.
 The first ones arrived 2026-12-15: 27 emails at once, one per search that had new matches. Each shows at most 12 of the new matches, with
-titles cut to about 25 letters, so a search with 55 new matches puts only 12 on the Alerts tab ("See new results"
+titles cut to about 30 letters, so a search with 55 new matches puts only 12 on the Alerts tab ("See new results"
 on eBay has the rest).
+
+On 2026-12-15 the original 39 searches were replaced by these 53, to fit more into the 12 per email:
+- Every search has a $100 minimum price. It cuts the cheap noise (postcards, boots, old SSDs, cables)
+  without dropping any word.
+- The busiest words have a search each: osfp, qsfp, mellanox, keysight, connectx, c9300, 800g, 100gbe,
+  200gbe, 400gbe, 25gbe, 100gb, 200gb. On the first day their old groups had 24 to 334 new matches.
+- The quieter broad words are in pairs or threes: emulex + bluefield; coriant + supernic + powerswitch;
+  accelerator card + data center switch; vectorstar + viavi; ixia + infiniband.
+- The part-number searches kept their words (3 to 6 per search); most get 1 to 10 new matches a day.
+
+If a search keeps hitting 12 a day, split it further.
 
 What's covered: the 151 Hot parts that were turned on that day, plus 16 broader words: vectorstar, viavi, ixia,
 infiniband, emulex, bluefield, coriant, connectx, osfp, qsfp, supernic, powerswitch, 400gbe, 25gbe,
@@ -141,8 +152,8 @@ How the searches are written:
   "7060x6-64pe-5600").
 - eBay accepts at most 8 terms, and it also turns down some searches with fewer ("Let's try that again"), with
   no clear rule. Searches of 3 or 4 terms always worked, so later ones use 4.
-- Whole site, all categories, no price or location limits.
+- Whole site, all categories, no location limit, $100 minimum price (`&_udlo=100` in the search link).
 
-To add a part: search eBay for `("PART1","PART2")`, then press the heart ("Save this search") next to the result
+To add a part: search eBay for `("PART1","PART2")` with the price set to $100 minimum, then press the heart ("Save this search") next to the result
 count. eBay turns email on by default. Check it under My eBay > Saved searches > More actions: it should say
 "Stop email alerts".
