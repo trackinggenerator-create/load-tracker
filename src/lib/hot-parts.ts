@@ -62,6 +62,8 @@ type Source = {
   cols: string[];
   tagCol: string;
   dateCol: string;
+  /** Breaks ties between rows with the same date, so pages neither repeat nor skip rows. */
+  keyCol: string;
   toMatch: (row: Record<string, unknown>, parts: HotPart[]) => HotMatch | null;
 };
 
@@ -76,6 +78,7 @@ const sources: Source[] = [
     cols: ["title"],
     tagCol: "matched_rules",
     dateCol: "first_seen",
+    keyCol: "item_id",
     toMatch: (r, parts) => {
       const tags = arr(r.matched_rules).filter((t) => t.startsWith("Part number: ")).map((t) => t.slice(13));
       const found = partsIn(String(r.title), parts, tags);
@@ -89,6 +92,7 @@ const sources: Source[] = [
     cols: ["title"],
     tagCol: "matched_parts",
     dateCol: "emailed_at",
+    keyCol: "item_id",
     toMatch: (r, parts) => {
       const found = partsIn(String(r.title), parts, arr(r.matched_parts));
       if (found.length === 0) return null;
@@ -110,6 +114,7 @@ const sources: Source[] = [
     cols: ["title", "preview"],
     tagCol: "matched_parts",
     dateCol: "posted_at",
+    keyCol: "post_id",
     toMatch: (r, parts) => {
       const found = partsIn(`${r.title}\n${r.preview ?? ""}`, parts, arr(r.matched_parts));
       if (found.length === 0) return null;
@@ -127,31 +132,48 @@ const sources: Source[] = [
   },
 ];
 
+/** Rows per request (Supabase returns at most 1,000) and the most rows read from one source. */
+const PAGE = 1000;
+const MAX_ROWS = 20_000;
+
+/**
+ * Every row of one source that might mention a part, read page by page. One page isn't enough: a broad part
+ * such as "Dell" can fill 1,000 rows on its own and push every other part's listings off the end.
+ */
+async function readSource(supabase: SupabaseClient, s: Source, parts: HotPart[]): Promise<Record<string, unknown>[] | null> {
+  const filter = orFilter(parts, s.cols, s.tagCol);
+  const rows: Record<string, unknown>[] = [];
+  for (let from = 0; from < MAX_ROWS; from += PAGE) {
+    const { data, error } = await supabase
+      .from(s.table)
+      .select(s.select)
+      .or(filter)
+      .order(s.dateCol, { ascending: false, nullsFirst: false })
+      .order(s.keyCol)
+      .range(from, from + PAGE - 1);
+    if (error) return null;
+    rows.push(...((data ?? []) as unknown as Record<string, unknown>[]));
+    if (!data || data.length < PAGE) break;
+  }
+  return rows;
+}
+
 /** Every listing in every source that mentions one of these parts, newest first. */
 export async function findHotMatches(supabase: SupabaseClient, parts: HotPart[]): Promise<{ matches: HotMatch[]; failed: number }> {
   if (parts.length === 0) return { matches: [], failed: 0 };
-  const results = await Promise.all(
-    sources.map((s) =>
-      supabase
-        .from(s.table)
-        .select(s.select)
-        .or(orFilter(parts, s.cols, s.tagCol))
-        .order(s.dateCol, { ascending: false, nullsFirst: false })
-        .limit(1000),
-    ),
-  );
-  const matches: HotMatch[] = [];
+  const results = await Promise.all(sources.map((s) => readSource(supabase, s, parts)));
+  const byKey = new Map<string, HotMatch>();
   let failed = 0;
-  results.forEach((res, i) => {
-    if (res.error) {
+  results.forEach((rows, i) => {
+    if (!rows) {
       failed++;
       return;
     }
-    for (const row of (res.data ?? []) as unknown as Record<string, unknown>[]) {
+    for (const row of rows) {
       const m = sources[i].toMatch(row, parts);
-      if (m) matches.push(m);
+      if (m) byKey.set(m.key, m);
     }
   });
-  matches.sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""));
+  const matches = [...byKey.values()].sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""));
   return { matches, failed };
 }
