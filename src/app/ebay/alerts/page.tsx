@@ -84,7 +84,7 @@ async function AlertList({ searchParams }: { searchParams: Promise<Record<string
     .limit(400);
   if (view === "govdeals" || view === "craigslist") query = query.eq("source", view);
   if (view === "parts") query = query.neq("matched_parts", "{}");
-  for (const w of words) query = query.or(wordFilter(w, ["title", "location", "alert_name"]));
+  for (const w of words) query = query.or(wordFilter(w, ["title", "location"]));
   const [{ data, error }, { data: ignore }] = await Promise.all([
     query.returns<AlertRow[]>(),
     supabase.from("ignore_words").select("word"),
@@ -121,7 +121,7 @@ async function AlertList({ searchParams }: { searchParams: Promise<Record<string
         q={searchText}
         keep={{ show: showParam, sort: sort === "price" ? "price" : null, hidden: showHidden ? "1" : null }}
         clearHref={href({ show: showParam, hidden: showHidden, q: "" })}
-        placeholder="Search titles, cities, alerts"
+        placeholder="Search titles and cities"
       />
       <div className="flex gap-2 overflow-x-auto">
         {filter("All", href({ hidden: showHidden }), view === "all")}

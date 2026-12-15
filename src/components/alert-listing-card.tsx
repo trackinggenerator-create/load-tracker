@@ -31,7 +31,7 @@ export function AlertListingCard({ l, ignored = null }: { l: AlertRow; ignored?:
         {l.location && <span className="text-muted">{l.location}</span>}
         {ignored && <IgnoredBadge word={ignored} />}
       </div>
-      <p className="text-[13px] text-muted">
+      <p className="text-[13px] text-muted [overflow-wrap:anywhere]">
         {l.alert_name ? `${l.alert_name} · ` : ""}
         <TimeAgo iso={l.emailed_at ?? l.first_seen} />
       </p>
