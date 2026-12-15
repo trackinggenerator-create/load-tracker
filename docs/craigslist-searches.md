@@ -1,7 +1,8 @@
 # Saved searches that feed the Alerts tab
 
-The searches live in the watcher's Craigslist and GovDeals accounts, not in this app. Both sites email
-their results to the watcher's Gmail, and the Alerts tab reads those emails (`src/lib/alert-inbox.ts`).
+The searches live in the watcher's Craigslist, GovDeals and eBay accounts, not in this app. The sites email
+their results to the watcher's Gmail, and the Alerts tab reads those emails (`src/lib/alert-inbox.ts`). eBay's
+emails aren't read yet: that comes once the first one arrives and its layout is known.
 Update this file whenever the searches change.
 
 ## Craigslist
@@ -118,3 +119,27 @@ Differences from Craigslist:
 
 GovDeals' emails only say how many new items each search found, so the Alerts tab shows one entry per search
 per day ("7 new on GovDeals for "server"") that opens GovDeals' newest results for those words.
+
+## eBay
+
+39 saved searches on the eBay watcher account (set up 2026-12-14), email alerts on for all of them. eBay turned
+down our API request, so for now eBay feeds the Alerts tab the same way Craigslist does: through its emails.
+
+What's covered: the 151 Hot parts that were turned on that day, plus 16 broader words: vectorstar, viavi, ixia,
+infiniband, emulex, bluefield, coriant, connectx, osfp, qsfp, supernic, powerswitch, 400gbe, 25gbe,
+accelerator card, data center switch.
+
+Left out on purpose (hidden or turned off in Hot parts): Nvidia, Alcatel lucent, Alcatel, synology, Rohde, A10,
+Sonicwall, Juniper, Infinera, Dell. "A10 Networks" is covered.
+
+How the searches are written:
+- Several terms are joined into one search with eBay's OR form: `("term1","term2","term3")`.
+- Each term is in quotes. Without them eBay runs part numbers together ("7060X6-64PE-F,SN5600" became
+  "7060x6-64pe-5600").
+- eBay accepts at most 8 terms, and it also turns down some searches with fewer ("Let's try that again"), with
+  no clear rule. Searches of 3 or 4 terms always worked, so later ones use 4.
+- Whole site, all categories, no price or location limits.
+
+To add a part: search eBay for `("PART1","PART2")`, then press the heart ("Save this search") next to the result
+count. eBay turns email on by default. Check it under My eBay > Saved searches > More actions: it should say
+"Stop email alerts".
