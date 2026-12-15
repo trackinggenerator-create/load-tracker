@@ -16,7 +16,7 @@ export type AlertRow = {
   matched_parts: string[];
 };
 
-/** One listing from a GovDeals or Craigslist alert email, on the Alerts tab. */
+/** One listing from a GovDeals, Craigslist or eBay alert email, on the Alerts tab. */
 export function AlertListingCard({ l, ignored = null }: { l: AlertRow; ignored?: string | null }) {
   const site = alertSources[l.source]?.name ?? "the site";
   const price = l.price == null ? null : new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(l.price);

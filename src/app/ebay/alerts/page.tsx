@@ -26,7 +26,7 @@ function Setup() {
       <p className="font-bold">The alerts inbox isn&apos;t connected yet</p>
       <ol className="flex list-decimal flex-col gap-1.5 pl-5 text-muted">
         <li>
-          On GovDeals and Craigslist, save the searches you want and turn on email alerts. Send them to the watcher&apos;s Gmail
+          On GovDeals, Craigslist and eBay, save the searches you want and turn on email alerts. Send them to the watcher&apos;s Gmail
           address.
         </li>
         <li>Create a Gmail App Password for that address (Google Account &gt; Security &gt; 2-Step Verification &gt; App passwords).</li>
@@ -56,7 +56,7 @@ function Status({ inbox }: { inbox: InboxStatus }) {
       )}
       {inbox.ok && inbox.unreadable > 0 && (
         <p className="text-[13px] text-muted">
-          {inbox.unreadable} email{inbox.unreadable === 1 ? "" : "s"} from GovDeals or Craigslist on the last check had no listing
+          {inbox.unreadable} email{inbox.unreadable === 1 ? "" : "s"} from GovDeals, Craigslist or eBay on the last check had no listing
           links that could be read (account or marketing emails, or a new alert layout).
         </p>
       )}
@@ -68,7 +68,7 @@ async function AlertList({ searchParams }: { searchParams: Promise<Record<string
   await requireUser("ebay");
   const inbox = await refreshAlertInbox();
   const { show, hidden, q, sort: sortParam } = await searchParams;
-  const view = show === "govdeals" || show === "craigslist" || show === "parts" ? show : "all";
+  const view = show === "govdeals" || show === "craigslist" || show === "ebay" || show === "parts" ? show : "all";
   const showHidden = hidden === "1";
   const words = searchWords(q);
   const searchText = words.join(" ");
@@ -82,7 +82,7 @@ async function AlertList({ searchParams }: { searchParams: Promise<Record<string
   query = (sort === "price" ? query.order("price", { ascending: false, nullsFirst: false }) : query)
     .order("emailed_at", { ascending: false, nullsFirst: false })
     .limit(400);
-  if (view === "govdeals" || view === "craigslist") query = query.eq("source", view);
+  if (view === "govdeals" || view === "craigslist" || view === "ebay") query = query.eq("source", view);
   if (view === "parts") query = query.neq("matched_parts", "{}");
   for (const w of words) query = query.or(wordFilter(w, ["title", "location"]));
   const [{ data, error }, { data: ignore }] = await Promise.all([
@@ -127,6 +127,7 @@ async function AlertList({ searchParams }: { searchParams: Promise<Record<string
         {filter("All", href({ hidden: showHidden }), view === "all")}
         {filter("GovDeals", href({ show: "govdeals", hidden: showHidden }), view === "govdeals")}
         {filter("Craigslist", href({ show: "craigslist", hidden: showHidden }), view === "craigslist")}
+        {filter("eBay", href({ show: "ebay", hidden: showHidden }), view === "ebay")}
         {filter("Part numbers", href({ show: "parts", hidden: showHidden }), view === "parts")}
       </div>
       <SortLinks
@@ -167,7 +168,7 @@ export default function AlertsPage({ searchParams }: PageProps<"/ebay/alerts">) 
   return (
     <EbayShell active="alerts">
       <p className="text-[14px] text-muted">
-        Listings from the GovDeals and Craigslist alert emails sent to the watcher&apos;s Gmail, newest first. The inbox is read
+        Listings from the GovDeals, Craigslist and eBay alert emails sent to the watcher&apos;s Gmail, newest first. The inbox is read
         when you open this page, at most every 15 minutes.
       </p>
       <Suspense fallback={<p className="text-[14px] text-muted">Reading the alerts inbox…</p>}>

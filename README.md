@@ -46,17 +46,21 @@ customers.
   opens, at most every 15 minutes ("Check now": at most once a minute), and posts are kept 90 days. Titles
   and posts are checked against `ebay_part_numbers`. Only public RSS feeds: Reddit's feeds now need a login,
   so r/homelabsales would need Reddit's official API instead.
-- **Alerts tab** (`/ebay/alerts`, migration 0011): listings from the saved-search alert emails that GovDeals
-  and Craigslist send to the watcher's Gmail. `src/lib/alert-inbox.ts` reads Gmail's All Mail over IMAP
+- **Alerts tab** (`/ebay/alerts`, migration 0011): listings from the saved-search alert emails that GovDeals,
+  Craigslist and eBay send to the watcher's Gmail. `src/lib/alert-inbox.ts` reads Gmail's All Mail over IMAP
   (read-only, never changes the mailbox) with `ALERTS_GMAIL_USER` and `ALERTS_GMAIL_APP_PASSWORD`, at most
   every 15 minutes, and remembers the last email read. Each check reads 150 emails at a time, saving after each
   batch, until it's caught up or 35 seconds have passed. Migration 0015 also has Supabase's scheduler call
   `/api/alerts/check` every 10 minutes, so emails are read with nobody signed in; that route only accepts the
   token kept in Supabase Vault (checked by `alerts_check_token_ok()`), and the token is never copied into the app. `src/lib/alert-email.ts` pulls listing links out of
-  each email, and only uses emails whose DKIM or DMARC check passed for govdeals.com or craigslist.org.
+  each email, and only uses emails whose DKIM or DMARC check passed for govdeals.com, craigslist.org or ebay.com.
   GovDeals' saved-search emails (since Dec 2026) list no items, only "7 new assets" per search behind
   tracking links, so each search becomes one entry ("7 new on GovDeals for "server"") that opens GovDeals'
-  newest results for those words. Craigslist searches and cities in use are listed in `docs/craigslist-searches.md`.
+  newest results for those words. eBay's saved-search emails (migration 0016) show at most 12 of the new
+  matches, with titles cut short ("NVIDIA BlueField-3 DPU…") and a price; each becomes a listing linking to
+  `https://www.ebay.com/itm/<number>`, named after its full saved search. The "You might also like" and "Auction
+  items ending soon" items below them aren't matches and are skipped. Craigslist, GovDeals and eBay searches in
+  use are listed in `docs/craigslist-searches.md`.
   Emails it can't read are counted on the page and logged with their subject (Vercel > Logs). Sites with
   no API or email alerts (Facebook Marketplace, OfferUp) aren't read: no scraping.
 - **Search** on the Alerts and Forums tabs (`?q=`, `src/lib/listing-search.ts`): every word must appear in the

@@ -1,15 +1,16 @@
 /**
- * Turns one saved-search alert email (GovDeals, Craigslist) into listings: title, link, price, location.
+ * Turns one saved-search alert email (GovDeals, Craigslist, eBay) into listings: title, link, price, location.
  * Only emails that Gmail confirmed really came from that site are used. No network or database here
  * (see alert-inbox.ts, which reads the Gmail inbox).
  */
 import { htmlToText } from "@/lib/forum-feed";
 
-export type AlertSource = "govdeals" | "craigslist";
+export type AlertSource = "govdeals" | "craigslist" | "ebay";
 
 export const alertSources: Record<AlertSource, { name: string; domain: string }> = {
   govdeals: { name: "GovDeals", domain: "govdeals.com" },
   craigslist: { name: "Craigslist", domain: "craigslist.org" },
+  ebay: { name: "eBay", domain: "ebay.com" },
 };
 
 export type AlertEmail = {
@@ -92,6 +93,12 @@ export function listingLink(raw: string): Found | null {
     for (const k of [...url.searchParams.keys()]) if (/^utm_/i.test(k)) url.searchParams.delete(k);
     return { source: "govdeals", item_id: id, url: url.toString(), location: null };
   }
+
+  if (host === "ebay.com" || host.endsWith(".ebay.com")) {
+    // /itm/<number>?<tracking>, or older /itm/<title-slug>/<number>. The link keeps only the item number.
+    const id = url.pathname.match(/^\/itm\/(?:[^/]+\/)?(\d{9,15})\/?$/)?.[1];
+    return id ? { source: "ebay", item_id: id, url: `https://www.ebay.com/itm/${id}`, location: null } : null;
+  }
   return null;
 }
 
@@ -105,6 +112,8 @@ function firstPrice(s: string): number | null {
 }
 
 function nearbyLocation(source: AlertSource, s: string): string | null {
+  // eBay alert emails don't say where an item is.
+  if (source === "ebay") return null;
   const head = s.slice(0, 160);
   if (source === "craigslist") {
     // "- $25 (Northwest Austin (Jollyville Rd))": everything inside the outer brackets at the end of the price line.
@@ -122,9 +131,14 @@ export function parseAlertEmail(email: AlertEmail): AlertListing[] {
 
   // Each link and the text that follows it (up to the next link), in reading order.
   const pieces: { href: string; linkText: string; after: string }[] = [];
-  if (email.html) {
+  // eBay emails list the search's new matches first, then items that aren't matches ("You might also like",
+  // "Auction items ending soon"): only the part before those is read. Their plain text repeats the image
+  // captions ("Image of …"), so eBay's HTML alone is used.
+  const html = email.html && source === "ebay" ? ebayMatchesOnly(email.html) : email.html;
+  const plain = source === "ebay" && email.html ? null : email.text;
+  if (html) {
     const hrefs: string[] = [];
-    const marked = email.html.replace(/<a\b[^>]*?href\s*=\s*["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi, (_, href: string, inner: string) => {
+    const marked = html.replace(/<a\b[^>]*?href\s*=\s*["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi, (_, href: string, inner: string) => {
       hrefs.push(href);
       return ` \u0001${hrefs.length - 1}\u0002${inner}\u0003 `;
     });
@@ -133,9 +147,9 @@ export function parseAlertEmail(email: AlertEmail): AlertListing[] {
       pieces.push({ href: hrefs[Number(m[1])], linkText: m[2].replace(/\s+/g, " ").trim(), after: m[3].trim() });
     }
   }
-  if (email.text) {
+  if (plain) {
     // Plain-text alerts: the title is usually the line just above the link.
-    const lines = email.text.split(/\r?\n/);
+    const lines = (source === "ebay" ? ebayMatchesOnly(plain) : plain).split(/\r?\n/);
     lines.forEach((line, i) => {
       for (const m of line.matchAll(/https?:\/\/[^\s<>"')\]]+/g)) {
         const before = line.slice(0, m.index).trim() || (lines[i - 1] ?? "").trim();
@@ -144,6 +158,7 @@ export function parseAlertEmail(email: AlertEmail): AlertListing[] {
     });
   }
 
+  const alertName = source === "ebay" ? ebaySearchName(pieces.map((p) => p.href), email.subject) : email.subject;
   const byId = new Map<string, AlertListing>();
   /** Listings whose location is only the Craigslist city from the link, so text near a later link wins. */
   const cityOnly = new Set<string>();
@@ -173,7 +188,7 @@ export function parseAlertEmail(email: AlertEmail): AlertListing[] {
       url: link.url,
       price: firstPrice(near),
       location: place ?? link.location,
-      alert_name: email.subject ? email.subject.slice(0, 200) : null,
+      alert_name: alertName ? alertName.slice(0, 200) : null,
       emailed_at: email.date && !Number.isNaN(email.date.getTime()) ? email.date.toISOString() : null,
       text: near,
     });
@@ -219,6 +234,30 @@ export function govdealsSearchCounts(email: AlertEmail): AlertListing[] {
     });
   }
   return [...out.values()];
+}
+
+/** The part of an eBay alert email before "You might also like" / "Auction items ending soon" (not search matches). */
+export function ebayMatchesOnly(body: string): string {
+  const end = body.search(/you might also like|auction items ending soon/i);
+  return end < 0 ? body : body.slice(0, end);
+}
+
+/**
+ * The saved search an eBay alert is for, in full, from its link to the search results (?_nkw=…):
+ * the subject cuts it short and adds the count ('("sn3700","900-9x81q-00cn-st0","mqm8510-...: Only 1 match').
+ */
+export function ebaySearchName(hrefs: string[], subject: string): string | null {
+  for (const raw of hrefs) {
+    try {
+      const url = new URL(raw.replace(/&amp;/g, "&"));
+      if (!/(^|\.)ebay\.com$/i.test(url.hostname) || !url.pathname.startsWith("/sch/")) continue;
+      const words = url.searchParams.get("_nkw")?.replace(/\s+/g, " ").trim();
+      if (words) return words;
+    } catch {
+      continue;
+    }
+  }
+  return subject.replace(/:\s*(?:only\s+)?[\d,]+\s+match(?:es)?\s*$/i, "").trim() || null;
 }
 
 /** Craigslist area slugs whose display name isn't just the slug with a capital. */

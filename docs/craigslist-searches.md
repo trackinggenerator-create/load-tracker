@@ -1,8 +1,7 @@
 # Saved searches that feed the Alerts tab
 
 The searches live in the watcher's Craigslist, GovDeals and eBay accounts, not in this app. The sites email
-their results to the watcher's Gmail, and the Alerts tab reads those emails (`src/lib/alert-inbox.ts`). eBay's
-emails aren't read yet: that comes once the first one arrives and its layout is known.
+their results to the watcher's Gmail, and the Alerts tab reads those emails (`src/lib/alert-inbox.ts`).
 Update this file whenever the searches change.
 
 ## Craigslist
@@ -125,6 +124,9 @@ per day ("7 new on GovDeals for "server"") that opens GovDeals' newest results f
 
 39 saved searches on the eBay watcher account (set up 2026-12-14), email alerts on for all of them. eBay turned
 down our API request, so for now eBay feeds the Alerts tab the same way Craigslist does: through its emails.
+The first ones arrived 2026-12-15: 27 emails at once, one per search that had new matches. Each shows at most 12 of the new matches, with
+titles cut to about 25 letters, so a search with 55 new matches puts only 12 on the Alerts tab ("See new results"
+on eBay has the rest).
 
 What's covered: the 151 Hot parts that were turned on that day, plus 16 broader words: vectorstar, viavi, ixia,
 infiniband, emulex, bluefield, coriant, connectx, osfp, qsfp, supernic, powerswitch, 400gbe, 25gbe,

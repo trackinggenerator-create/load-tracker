@@ -120,7 +120,7 @@ function plainError(e: unknown): string {
 }
 
 /**
- * Reads new GovDeals and Craigslist alert emails, if Gmail wasn't read recently, and saves their listings
+ * Reads new GovDeals, Craigslist and eBay alert emails, if Gmail wasn't read recently, and saves their listings
  * for the signed-in eBay account (through Row Level Security). Errors are saved and shown on the page.
 /**
  * Whose alerts a check reads and saves. A page passes the signed-in account's client, so Row Level Security
@@ -203,7 +203,7 @@ async function runCheck({ db, ownerId }: Scope, minAgeMs: number): Promise<Inbox
 }
 
 /**
- * Reads new GovDeals and Craigslist alert emails, if Gmail wasn't read recently, and saves their listings
+ * Reads new GovDeals, Craigslist and eBay alert emails, if Gmail wasn't read recently, and saves their listings
  * for the signed-in eBay account (through Row Level Security). Errors are saved and shown on the page.
  */
 export async function refreshAlertInbox({ force = false } = {}): Promise<InboxStatus> {
