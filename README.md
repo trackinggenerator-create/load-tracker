@@ -49,7 +49,10 @@ customers.
 - **Alerts tab** (`/ebay/alerts`, migration 0011): listings from the saved-search alert emails that GovDeals
   and Craigslist send to the watcher's Gmail. `src/lib/alert-inbox.ts` reads Gmail's All Mail over IMAP
   (read-only, never changes the mailbox) with `ALERTS_GMAIL_USER` and `ALERTS_GMAIL_APP_PASSWORD`, at most
-  every 15 minutes, and remembers the last email read. `src/lib/alert-email.ts` pulls listing links out of
+  every 15 minutes, and remembers the last email read. Each check reads 150 emails at a time, saving after each
+  batch, until it's caught up or 35 seconds have passed. Migration 0015 also has Supabase's scheduler call
+  `/api/alerts/check` every 10 minutes, so emails are read with nobody signed in; that route only accepts the
+  token kept in Supabase Vault (checked by `alerts_check_token_ok()`), and the token is never copied into the app. `src/lib/alert-email.ts` pulls listing links out of
   each email, and only uses emails whose DKIM or DMARC check passed for govdeals.com or craigslist.org.
   GovDeals' saved-search emails (since Dec 2026) list no items, only "7 new assets" per search behind
   tracking links, so each search becomes one entry ("7 new on GovDeals for "server"") that opens GovDeals'
