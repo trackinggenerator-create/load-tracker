@@ -94,8 +94,27 @@ Overlapping circles (Dallas, Austin and Houston, say) email some listings twice;
 
 ## GovDeals
 
-Saved searches seen in GovDeals' alert emails (December 2026): `firewall`, `network switch`, `server`, `sfp`.
-These haven't been changed to the new word list yet.
+78 saved keyword searches (updated 2026-12-14), all with the "Latest Online" email on and "Ending Soon" off.
+GovDeals has no "or": every word in a search must match, so each word or phrase is its own saved search.
+GovDeals still sends one daily email covering all of them.
+
+From the Craigslist word list (one search each):
+
+cisco, arista, aruba, brocade, mikrotik, ubiquiti, firewall, fortigate, fortinet, palo alto, sonicwall, sophos,
+pfsense, opnsense, data center switch, vectorstar, vector, juniper, agilent, keysight, fluke, viavi, ixia, rohde,
+mellanox, infiniband, dell, emulex, coherent, nvidia, broadcom, amd, intel, marvell, bluefield, ibm, lenovo,
+synology, coriant, infinera, alcatel, a10 networks, thunder networks, f5 networks, sfp, qsfp, osfp, rdimm, xeon,
+epyc, threadripper, u.2 nvme, enterprise ssd, connectx, e810, cpu, ram, ddr, ssd, hard drive, harddrives, nand,
+fiber optic, fiber optics, accelerator card, adapter card, powerswitch, 800g, 800gbe, 100gbe, 200gbe, 400gbe,
+25gbe, 25g, supernic, network card
+
+Kept from before: `network switch`, `server`.
+
+Differences from Craigslist:
+- GovDeals already matches plurals for "hard drive", "adapter card" and "accelerator card", so those plurals have
+  no search of their own. "fiber optic" and "fiber optics" give different results, so both stay.
+- "u.2" alone matches nearly every listing (13,000+), so it's "u.2 nvme".
+- "ram" also matches Ram trucks, which GovDeals has plenty of.
 
 GovDeals' emails only say how many new items each search found, so the Alerts tab shows one entry per search
 per day ("7 new on GovDeals for "server"") that opens GovDeals' newest results for those words.
