@@ -5,7 +5,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { alertSources, parseAlertEmail, type AlertListing } from "@/lib/alert-email";
-import { matchParts } from "@/lib/forum-feed";
+import { matchCutParts, matchParts } from "@/lib/forum-feed";
 
 /** Opening the page reads Gmail at most this often; "Check now" at most once a minute. */
 const EVERY_MS = 15 * 60_000;
@@ -177,7 +177,11 @@ async function runCheck({ db, ownerId }: Scope, minAgeMs: number): Promise<Inbox
         const rows = new Map<string, Omit<AlertListing, "text"> & { matched_parts: string[]; owner_id?: string }>();
         for (const { text, ...l } of batch.listings) {
           const key = `${l.source}:${l.item_id}`;
-          if (!seen.has(key) && !rows.has(key)) rows.set(key, { ...l, ...who, matched_parts: matchParts(text, parts ?? []) });
+          if (seen.has(key) || rows.has(key)) continue;
+          const found = matchParts(text, parts ?? []);
+          // eBay cuts titles short: also a part number the title ends partway through.
+          if (l.source === "ebay") for (const p of matchCutParts(l.title, parts ?? [])) if (!found.includes(p)) found.push(p);
+          rows.set(key, { ...l, ...who, matched_parts: found });
         }
         if (rows.size > 0) {
           const { error } = await db

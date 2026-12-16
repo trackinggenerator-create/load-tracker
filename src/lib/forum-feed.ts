@@ -138,3 +138,20 @@ export function matchParts(text: string, parts: { part_number: string; normalize
   const hay = normalizePart(text);
   return parts.filter((p) => p.normalized.length >= 3 && hay.includes(p.normalized)).map((p) => p.part_number);
 }
+
+/**
+ * Watched part numbers that a cut-off title ends partway through. eBay alert emails cut titles to about 30
+ * letters ("Used Mellanox MCX623106AS-CDA…"), so the last word may be the start of a part number. It counts
+ * when it has at least 6 letters and digits and at least 80% of the part number, so "KEYSIGH…" finds
+ * Keysight and "N540X-16Z4G8Q2C-…" finds N540X-16Z4G8Q2C-D, but "SFP-10G…" (SR? LR?), "MCX7…" and
+ * "200GB…" (a whole word, not 200gbe) find nothing.
+ */
+export function matchCutParts(title: string, parts: { part_number: string; normalized: string }[]): string[] {
+  const cut = title.trimEnd().match(/(\S+?)(?:…|\.\.\.)$/);
+  if (!cut) return [];
+  const start = normalizePart(cut[1]);
+  if (start.length < 6) return [];
+  return parts
+    .filter((p) => p.normalized.startsWith(start) && start.length >= 0.8 * p.normalized.length)
+    .map((p) => p.part_number);
+}
