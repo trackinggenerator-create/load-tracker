@@ -122,7 +122,7 @@ per day ("7 new on GovDeals for "server"") that opens GovDeals' newest results f
 
 ## eBay
 
-53 saved searches on the eBay watcher account, email alerts on for all of them. eBay turned down our API
+70 saved searches on the eBay watcher account, email alerts on for all of them. eBay turned down our API
 request, so for now eBay feeds the Alerts tab the same way Craigslist does: through its emails.
 The first ones arrived 2026-12-15: 27 emails at once, one per search that had new matches. Each shows at most 12 of the new matches, with
 titles cut to about 30 letters, so a search with 55 new matches puts only 12 on the Alerts tab ("See new results"
@@ -137,7 +137,17 @@ On 2026-12-15 the original 39 searches were replaced by these 53, to fit more in
   accelerator card + data center switch; vectorstar + viavi; ixia + infiniband.
 - The part-number searches kept their words (3 to 6 per search); most get 1 to 10 new matches a day.
 
-If a search keeps hitting 12 a day, split it further.
+On 2026-12-16, 13 of the 53 still went over 12 (qsfp had 259 new matches, 800g 118, 100gbe 96, keysight 94),
+so those 13 were replaced by 30, making 70 searches. Each split keeps the same words and only narrows the price:
+- $100–300, $300–1,000 and $1,000 up: qsfp, 100gbe, keysight, mellanox.
+- $100–500 and $500 up: 25gbe, c9300, connectx, powerswitch (now on its own), ixia + infiniband,
+  vectorstar + viavi, and msn2201-cb2fc + msn4600-cs2ros + sn2010 + sn4600.
+- `"100gb" -casio -g-shock` at $100–500 and $500 up (G-Shock watches and rings were getting in).
+- `"800g" -elitedesk -elite -mini` at $100 up (all 12 shown that day were HP EliteDesk 800 G mini PCs).
+- coriant + supernic at $100 up.
+
+If a search keeps hitting 12 a day, split its price range again. A split search shows on the Alerts tab under
+its words alone; the price range isn't in the name.
 
 What's covered: the 151 Hot parts that were turned on that day, plus 16 broader words: vectorstar, viavi, ixia,
 infiniband, emulex, bluefield, coriant, connectx, osfp, qsfp, supernic, powerswitch, 400gbe, 25gbe,
@@ -152,7 +162,8 @@ How the searches are written:
   "7060x6-64pe-5600").
 - eBay accepts at most 8 terms, and it also turns down some searches with fewer ("Let's try that again"), with
   no clear rule. Searches of 3 or 4 terms always worked, so later ones use 4.
-- Whole site, all categories, no location limit, $100 minimum price (`&_udlo=100` in the search link).
+- Whole site, all categories, no location limit, $100 minimum price (`&_udlo=100` in the search link; a
+  maximum is `&_udhi=500`). A word after a minus sign (`-casio`) leaves out titles that have it.
 
 To add a part: search eBay for `("PART1","PART2")` with the price set to $100 minimum, then press the heart ("Save this search") next to the result
 count. eBay turns email on by default. Check it under My eBay > Saved searches > More actions: it should say
