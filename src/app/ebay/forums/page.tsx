@@ -4,7 +4,8 @@ import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { refreshForumFeeds, type FeedStatus } from "@/lib/forum-refresh";
-import { PostCard, type Post } from "@/components/forum-post-card";
+import { PostCard, postKey, type Post } from "@/components/forum-post-card";
+import { ignoredKeys, loadMarks } from "@/lib/listing-marks";
 import { EbayShell } from "@/components/ebay-shell";
 import { TimeAgo } from "@/components/time-ago";
 import { CheckNowButton } from "@/components/check-now-button";
@@ -66,13 +67,17 @@ async function PostList({ searchParams }: { searchParams: Promise<Record<string,
   if (view === "sale") query = query.or("kind.is.null,kind.neq.WTB");
   if (view === "parts") query = query.neq("matched_parts", "{}");
   for (const w of words) query = query.or(wordFilter(w, ["title", "location", "preview"]));
-  const [{ data, error }, { data: ignore }] = await Promise.all([
+  const [{ data, error }, { data: ignore }, ignoredListings] = await Promise.all([
     query.returns<Post[]>(),
     supabase.from("ignore_words").select("word"),
+    ignoredKeys(supabase),
   ]);
-  const split = applyIgnoreWords(data ?? [], (ignore ?? []).map((r) => r.word as string));
+  // Threads ignored one by one (the eye button) are left out; they're on the Ignored tab.
+  const kept = (data ?? []).filter((p) => !ignoredListings.has(postKey(p)));
+  const split = applyIgnoreWords(kept, (ignore ?? []).map((r) => r.word as string));
   const order = compareListings<(typeof split.shown)[number]>(sort, (r) => r.posted_at);
   const rows = (showHidden ? [...split.shown, ...split.hidden].sort(order) : split.shown).slice(0, 150);
+  const marks = await loadMarks(supabase, rows.map(postKey));
   const href = (p: { show?: string | null; hidden?: boolean; q?: string; sort?: string }) =>
     tabHref("/ebay/forums", {
       show: p.show,
@@ -135,7 +140,7 @@ async function PostList({ searchParams }: { searchParams: Promise<Record<string,
       ) : (
         <ul className="flex flex-col gap-3">
           {rows.map((p) => (
-            <PostCard key={`${p.source}:${p.post_id}`} p={p} ignored={p.ignored} />
+            <PostCard key={`${p.source}:${p.post_id}`} p={p} ignored={p.ignored} mark={marks.get(postKey(p))} />
           ))}
         </ul>
       )}

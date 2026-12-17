@@ -1,5 +1,7 @@
 import { forumSources, type ForumSource, type PostKind } from "@/lib/forum-feed";
+import { noMark, type Mark } from "@/lib/listing-marks";
 import { IgnoredBadge } from "./hidden-note";
+import { MarkableCard } from "./markable-card";
 import { TimeAgo } from "./time-ago";
 import { ui } from "./ui";
 
@@ -25,16 +27,30 @@ function Badge({ children, tone }: { children: string; tone: "ok" | "muted" | "b
   return <span className={`rounded-full px-2.5 py-0.5 text-[12px] font-bold ${color}`}>{children}</span>;
 }
 
+/** The key a forum thread is marked (opened, saved, ignored) under; the Hot parts tab uses the same one. */
+export const postKey = (p: Pick<Post, "source" | "post_id">) => `forum:${p.source}:${p.post_id}`;
+
 /** One forum thread on the Forums tab. A title marked "[SOLD]" is shown faded. */
-export function PostCard({ p, ignored = null }: { p: Post; ignored?: string | null }) {
+export function PostCard({ p, ignored = null, mark = noMark }: { p: Post; ignored?: string | null; mark?: Mark }) {
   const sold = /\bsold\b/i.test(p.title);
   const price = p.price == null ? null : new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(p.price);
   const site = forumSources[p.source]?.name ?? "the forum";
   return (
-    <li className={`${ui.card} flex flex-col gap-1.5 p-3 ${sold ? "opacity-60" : ""}`}>
-      <a href={p.url} target="_blank" rel="noopener noreferrer" className="line-clamp-2 text-[15px] font-semibold text-fg no-underline">
-        {p.title}
-      </a>
+    <MarkableCard
+      item={{ key: postKey(p), site, title: p.title, url: p.url, price: p.price, location: p.location }}
+      mark={mark}
+      className={sold ? "opacity-60" : ""}
+      title={
+        <a
+          href={p.url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="line-clamp-2 text-[15px] font-semibold text-fg no-underline group-data-[opened=true]:text-muted"
+        >
+          {p.title}
+        </a>
+      }
+    >
       <div className="flex flex-wrap items-center gap-1.5 text-[14px]">
         {sold ? <Badge tone="bad">Sold</Badge> : p.kind && <Badge tone={p.kind === "WTB" ? "muted" : "ok"}>{kindLabel[p.kind]}</Badge>}
         {price && <span className="font-black tabular-nums">{price}</span>}
@@ -57,6 +73,6 @@ export function PostCard({ p, ignored = null }: { p: Post; ignored?: string | nu
           Open on {site}
         </a>
       </div>
-    </li>
+    </MarkableCard>
   );
 }

@@ -4,7 +4,8 @@ import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { refreshAlertInbox, type InboxStatus } from "@/lib/alert-inbox";
-import { AlertListingCard, type AlertRow } from "@/components/alert-listing-card";
+import { AlertListingCard, alertKey, type AlertRow } from "@/components/alert-listing-card";
+import { ignoredKeys, loadMarks } from "@/lib/listing-marks";
 import { EbayShell } from "@/components/ebay-shell";
 import { TimeAgo } from "@/components/time-ago";
 import { CheckNowButton } from "@/components/check-now-button";
@@ -85,13 +86,17 @@ async function AlertList({ searchParams }: { searchParams: Promise<Record<string
   if (view === "govdeals" || view === "craigslist" || view === "ebay") query = query.eq("source", view);
   if (view === "parts") query = query.neq("matched_parts", "{}");
   for (const w of words) query = query.or(wordFilter(w, ["title", "location"]));
-  const [{ data, error }, { data: ignore }] = await Promise.all([
+  const [{ data, error }, { data: ignore }, ignoredListings] = await Promise.all([
     query.returns<AlertRow[]>(),
     supabase.from("ignore_words").select("word"),
+    ignoredKeys(supabase),
   ]);
-  const split = applyIgnoreWords(data ?? [], (ignore ?? []).map((r) => r.word as string));
+  // Listings ignored one by one (the eye button) are left out; they're on the Ignored tab.
+  const kept = (data ?? []).filter((r) => !ignoredListings.has(alertKey(r)));
+  const split = applyIgnoreWords(kept, (ignore ?? []).map((r) => r.word as string));
   const order = compareListings<(typeof split.shown)[number]>(sort, (r) => r.emailed_at);
   const rows = (showHidden ? [...split.shown, ...split.hidden].sort(order) : split.shown).slice(0, 150);
+  const marks = await loadMarks(supabase, rows.map(alertKey));
   const href = (p: { show?: string | null; hidden?: boolean; q?: string; sort?: string }) =>
     tabHref("/ebay/alerts", {
       show: p.show,
@@ -156,7 +161,7 @@ async function AlertList({ searchParams }: { searchParams: Promise<Record<string
       ) : (
         <ul className="flex flex-col gap-3">
           {rows.map((l) => (
-            <AlertListingCard key={`${l.source}:${l.item_id}`} l={l} ignored={l.ignored} />
+            <AlertListingCard key={`${l.source}:${l.item_id}`} l={l} ignored={l.ignored} mark={marks.get(alertKey(l))} />
           ))}
         </ul>
       )}

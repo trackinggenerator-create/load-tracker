@@ -13,6 +13,8 @@ import { TimeAgo } from "@/components/time-ago";
 import { ui } from "@/components/ui";
 import { CopyButton } from "@/components/copy-button";
 import { HotPartRow } from "@/components/hot-part-row";
+import { MarkableCard } from "@/components/markable-card";
+import { ignoredKeys, loadMarks, noMark, type Mark } from "@/lib/listing-marks";
 import { hotPartsCollapsed, setHotPartsCollapsed } from "./actions";
 
 /**
@@ -72,13 +74,23 @@ async function PartsTop() {
 
 export const metadata: Metadata = { title: "Hot parts" };
 
-function MatchCard({ m }: { m: HotMatch }) {
+function MatchCard({ m, mark }: { m: HotMatch; mark: Mark }) {
   const price = m.price == null ? null : new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(m.price);
   return (
-    <li className={`${ui.card} flex flex-col gap-1.5 p-3`}>
-      <a href={m.url} target="_blank" rel="noopener noreferrer" className="line-clamp-2 text-[15px] font-semibold text-fg no-underline">
-        {m.title}
-      </a>
+    <MarkableCard
+      item={{ key: m.key, site: m.site, title: m.title, url: m.url, price: m.price, location: m.location }}
+      mark={mark}
+      title={
+        <a
+          href={m.url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="line-clamp-2 text-[15px] font-semibold text-fg no-underline group-data-[opened=true]:text-muted"
+        >
+          {m.title}
+        </a>
+      }
+    >
       <div className="flex flex-wrap items-center gap-1.5 text-[14px]">
         <span className="rounded-full bg-surface-2 px-2.5 py-0.5 text-[12px] font-bold text-muted">{m.site}</span>
         {price && <span className="font-black tabular-nums">{price}</span>}
@@ -100,7 +112,7 @@ function MatchCard({ m }: { m: HotMatch }) {
           Open on {m.site}
         </a>
       </div>
-    </li>
+    </MarkableCard>
   );
 }
 
@@ -123,7 +135,12 @@ async function HotParts({ searchParams }: { searchParams: Promise<Record<string,
   // Hidden (paused) parts go to the bottom of the list and aren't searched.
   const unordered = (data ?? []).filter((p) => p.enabled !== false);
   // Hidden parts are searched too, only so their rows can show a count; their listings stay out of the list below.
-  const { matches: allMatches, failed } = await findHotMatches(supabase, data ?? []);
+  const [{ matches: found, failed }, ignoredListings] = await Promise.all([
+    findHotMatches(supabase, data ?? []),
+    ignoredKeys(supabase),
+  ]);
+  // Listings ignored one by one (the eye button) are left out, and not counted; they're on the Ignored tab.
+  const allMatches = found.filter((m) => !ignoredListings.has(m.key));
   const count = (p: HotPart) => allMatches.filter((m) => m.parts.includes(p.part_number)).length;
   const liveNumbers = new Set(unordered.map((p) => p.part_number));
   const matches = allMatches
@@ -145,6 +162,7 @@ async function HotParts({ searchParams }: { searchParams: Promise<Record<string,
   const rows = (picked.length > 0 ? matches.filter((m) => m.parts.some((n) => pickedNumbers.has(n))) : matches)
     .sort(compareListings<HotMatch>(sort, (m) => m.date))
     .slice(0, 200);
+  const marks = await loadMarks(supabase, rows.map((m) => m.key));
   const href = (p: { part?: string[]; sort?: string; order?: PartOrder }) =>
     tabHref("/ebay/parts", {
       part: (p.part ?? picked.map((x) => x.normalized)).join(",") || null,
@@ -270,7 +288,7 @@ async function HotParts({ searchParams }: { searchParams: Promise<Record<string,
           ) : (
             <ul className="flex flex-col gap-3">
               {rows.map((m) => (
-                <MatchCard key={m.key} m={m} />
+                <MatchCard key={m.key} m={m} mark={marks.get(m.key) ?? noMark} />
               ))}
             </ul>
           )}

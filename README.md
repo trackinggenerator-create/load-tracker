@@ -76,6 +76,13 @@ customers.
   listing that matches a watched part number is never hidden, and each tab has a "Show them" link.
   Migration 0012 adds a starter list (laptops, desktops, CB radios, light switches…); the tab offers the
   same suggestions to add back after removing them.
+- **Opened, Saved and Ignored** (migration 0017, the `listing_marks` table, `src/lib/listing-marks.ts`): on the
+  Alerts, Forums and Hot parts tabs, tapping a listing's link marks it "Opened" (title greyed), the heart saves it
+  to the **Saved tab** (`/ebay/saved`) and the eye hides it from those tabs and lists it on the **Ignored tab**
+  (`/ebay/ignored`). Marks use one key per listing (`alert:<source>:<item>`, `forum:<source>:<post>`,
+  `ebay:<item>`), so a listing shows the same on every tab, and they keep a copy of the title, link and price,
+  so saved listings outlast the 90-day cleanup. Cards are wrapped in `MarkableCard`
+  (`src/components/markable-card.tsx`), which updates straight away and saves in the background.
 
 ## First-time setup
 
