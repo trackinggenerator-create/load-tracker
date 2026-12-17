@@ -44,8 +44,12 @@ customers.
 - **Forums tab** (`/ebay/forums`, migration 0010): For Sale threads from ServeTheHome's public RSS feed
   (`src/lib/forum-feed.ts` reads it, `src/lib/forum-refresh.ts` saves it). The feed is read when the page
   opens, at most every 15 minutes ("Check now": at most once a minute), and posts are kept 90 days. Titles
-  and posts are checked against `ebay_part_numbers`. Only public RSS feeds: Reddit's feeds now need a login,
-  so r/homelabsales would need Reddit's official API instead.
+  and posts are checked against `ebay_part_numbers`. Reddit (migration 0018, `src/lib/reddit-feed.ts`): new posts on r/homelabsales and
+  r/hardwareswap, read through Reddit's official API with `REDDIT_CLIENT_ID` and `REDDIT_CLIENT_SECRET` (an app of
+  type "script" on the watcher's Reddit account; `REDDIT_USERNAME` goes in the User-Agent). Only posts whose title
+  or text names a focus word (`redditFocusWords`: makers like cisco or mellanox, parts like sfp, rdimm or 100gbe)
+  or an enabled Hot part are saved. Each check reads up to 300 posts per subreddit, back to the last check.
+  Without the keys Reddit isn't read.
 - **Alerts tab** (`/ebay/alerts`, migration 0011): listings from the saved-search alert emails that GovDeals,
   Craigslist and eBay send to the watcher's Gmail. `src/lib/alert-inbox.ts` reads Gmail's All Mail over IMAP
   (read-only, never changes the mailbox) with `ALERTS_GMAIL_USER` and `ALERTS_GMAIL_APP_PASSWORD`, at most

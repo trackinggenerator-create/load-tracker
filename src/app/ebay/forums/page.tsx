@@ -152,7 +152,8 @@ export default function ForumsPage({ searchParams }: PageProps<"/ebay/forums">) 
   return (
     <EbayShell active="forums">
       <p className="text-[14px] text-muted">
-        For Sale threads from the ServeTheHome forums, newest first. New posts are fetched when you open this page, at most every
+        For Sale threads from the ServeTheHome forums, and posts on r/homelabsales and r/hardwareswap that name a focus word or a
+        watched part number, newest first. New posts are fetched when you open this page, at most every
         15 minutes.
       </p>
       <Suspense fallback={<p className="text-[14px] text-muted">Checking the forums…</p>}>

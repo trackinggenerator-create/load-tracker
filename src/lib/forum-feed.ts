@@ -3,13 +3,19 @@
  * for sale or wanted, location, price, a short preview. No network or database here (see forum-refresh.ts).
  */
 
-export type ForumSource = "sth";
+export type ForumSource = "sth" | "reddit";
 
 export const forumSources: Record<ForumSource, { name: string; feed: string; site: string }> = {
   sth: {
     name: "ServeTheHome",
     feed: "https://forums.servethehome.com/index.php?forums/for-sale-for-trade-want-to-buy.2/index.rss",
     site: "https://forums.servethehome.com/",
+  },
+  // Read through Reddit's API, not a feed: see reddit-feed.ts.
+  reddit: {
+    name: "Reddit",
+    feed: "https://oauth.reddit.com/r/homelabsales+hardwareswap/new",
+    site: "https://www.reddit.com/",
   },
 };
 
