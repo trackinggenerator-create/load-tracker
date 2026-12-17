@@ -128,6 +128,8 @@ function nearbyLocation(source: AlertSource, s: string): string | null {
 export function parseAlertEmail(email: AlertEmail): AlertListing[] {
   const source = senderSource(email.from);
   if (!source || !senderVerified(email.authResults, source)) return [];
+  // eBay also sends marketing ("Act now, interest is heating up!") and account emails with item links in them.
+  if (source === "ebay" && !isEbaySavedSearchAlert(email)) return [];
 
   // Each link and the text that follows it (up to the next link), in reading order.
   const pieces: { href: string; linkText: string; after: string }[] = [];
@@ -144,7 +146,8 @@ export function parseAlertEmail(email: AlertEmail): AlertListing[] {
     });
     const text = htmlToText(marked);
     for (const m of text.matchAll(/\u0001(\d+)\u0002([\s\S]*?)\u0003([^\u0001]*)/g)) {
-      pieces.push({ href: hrefs[Number(m[1])], linkText: m[2].replace(/\s+/g, " ").trim(), after: m[3].trim() });
+      // A link inside another link (some eBay layouts) leaves its marker in the outer link's text: drop it.
+      pieces.push({ href: hrefs[Number(m[1])], linkText: clean(m[2]), after: clean(m[3], true) });
     }
   }
   if (plain) {
@@ -234,6 +237,23 @@ export function govdealsSearchCounts(email: AlertEmail): AlertListing[] {
     });
   }
   return [...out.values()];
+}
+
+/** Text without the link markers above or other control characters; on one line unless keepLines. */
+function clean(s: string, keepLines = false): string {
+  const t = s.replace(/\u0001\d*\u0002?/g, " ").replace(/[\u0000-\u0009\u000b-\u001f\u007f]+/g, " ");
+  return (keepLines ? t : t.replace(/\s+/g, " ")).trim();
+}
+
+/**
+ * True for an eBay saved-search alert: its subject ends with the match count ('"qsfp", > $100.00: 259 matches',
+ * '…: Only 1 match'), or it talks about the saved search and links to its results (/sch/?_nkw=).
+ * Marketing and account emails from the same address have neither.
+ */
+export function isEbaySavedSearchAlert(email: Pick<AlertEmail, "subject" | "html" | "text">): boolean {
+  if (/:\s*(?:only\s+)?[\d,]+\+?\s+(?:new\s+)?match(?:es)?\s*$/i.test(email.subject ?? "")) return true;
+  const body = email.html ?? email.text ?? "";
+  return /saved search/i.test(body) && /\/sch\/[^"'\s]*[?&](?:amp;)?_nkw=/i.test(body);
 }
 
 /** The part of an eBay alert email before "You might also like" / "Auction items ending soon" (not search matches). */
