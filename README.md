@@ -15,7 +15,7 @@ Tools for a freight broker, in one login:
 - **Customer page** (`/t/<code>`): branded map, moving or stopped, and location (no speed). It reads the
   carrier link again a random 5 to 10 minutes after the last read, and only while someone has a page open.
 - **Hidden browser** (`src/lib/trackers.ts`): opens the Samsara or Monarch link the way a customer would
-  and reads the location the page loads. On this PC it uses Chrome (or Edge); on Vercel `@sparticuz/chromium`.
+  and reads the location the page loads. On this PC it uses Chrome (or Edge); on Vercel `@sparticuz/chromium-min`, which downloads Chromium once per new server instead of shipping it in every deployment.
 - **Truck positioning** (`/positioning`):
   - Clean up (`src/lib/truck-list.ts`) turns lines like "TRUCK 12 ATLNTA GA 143" into "Atlanta, GA": drops
     numbers and symbols, turns state names into codes, fixes small typos against every US town of 1,000+

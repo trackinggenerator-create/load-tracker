@@ -57,13 +57,19 @@ const LOCAL_BROWSERS = [
   "C:/Program Files/Microsoft/Edge/Application/msedge.exe",
 ];
 
+const CHROMIUM_PACK_URL =
+  process.env.CHROMIUM_PACK_URL ||
+  "https://github.com/Sparticuz/chromium/releases/download/v153.0.0/chromium-v153.0.0-pack.x64.tar";
+
 async function launchBrowser(): Promise<Browser> {
   if (process.env.VERCEL) {
-    // On Vercel: a slim Chromium build made for serverless functions.
-    const chromium = (await import("@sparticuz/chromium")).default;
+    // On Vercel: a slim Chromium build made for serverless functions. It isn't bundled with the
+    // deployment (67 MB in every function filled Vercel's storage); each new server downloads it
+    // once into /tmp. The pack's version must match @sparticuz/chromium-min in package.json.
+    const chromium = (await import("@sparticuz/chromium-min")).default;
     return puppeteer.launch({
       args: await puppeteer.defaultArgs({ args: chromium.args, headless: "shell" }),
-      executablePath: await chromium.executablePath(),
+      executablePath: await chromium.executablePath(CHROMIUM_PACK_URL),
       headless: "shell",
     });
   }
