@@ -12,7 +12,7 @@ import { parsePsAuction, parsePsSearch, psAuctionUrl, psSearchUrl, startHoursFor
  * slow site can't hold up the rest. Only official APIs, feeds and ordinary public pages are read.
  */
 
-export type HuntSite = "ebay" | "reddit" | "sth" | "publicsurplus" | "saved";
+export type HuntSite = "ebay" | "reddit" | "sth" | "publicsurplus" | "saved" | "finds";
 
 export const huntSites: { id: HuntSite; name: string; about: string }[] = [
   { id: "ebay", name: "eBay", about: "Newest listings, through eBay's official search API" },
@@ -20,6 +20,7 @@ export const huntSites: { id: HuntSite; name: string; about: string }[] = [
   { id: "sth", name: "ServeTheHome", about: "The For Sale forum" },
   { id: "publicsurplus", name: "Public Surplus", about: "Government auctions; searches descriptions too" },
   { id: "saved", name: "Already in the app", about: "Craigslist, GovDeals and eBay alert emails, and saved forum posts" },
+  { id: "finds", name: "Found by /hunt", about: "Facebook, OfferUp and other listings Claude found browsing for you" },
 ];
 
 /** The longest period that can be searched: a week (Public Surplus' and Reddit's practical limit). */
@@ -196,6 +197,29 @@ async function huntSaved(supabase: SupabaseClient, parts: HotPart[], since: Date
   return { matches, note: failed ? "Some saved listings couldn't be read." : null };
 }
 
+/** Listings the /hunt command saved (scripts/hunt.mjs), listed (or, undated, found) in the period. */
+async function huntFinds(supabase: SupabaseClient, since: Date): Promise<HuntResult> {
+  const iso = since.toISOString();
+  const { data, error } = await supabase
+    .from("hunt_finds")
+    .select("key, site, title, url, price, location, listed_at, found_at, parts, words")
+    .or(`listed_at.gte.${iso},and(listed_at.is.null,found_at.gte.${iso})`)
+    .order("found_at", { ascending: false })
+    .limit(500);
+  if (error) throw new Error(/hunt_finds/.test(error.message) ? "Run migration 0019 in Supabase first." : "The /hunt finds couldn't be read.");
+  const matches: HotMatch[] = (data ?? []).map((r) => ({
+    key: r.key,
+    site: r.site,
+    title: r.title,
+    url: r.url,
+    price: r.price == null ? null : Number(r.price),
+    location: r.location,
+    date: r.listed_at ?? r.found_at,
+    parts: (r.parts as string[]).length > 0 ? (r.parts as string[]) : (r.words as string[]),
+  }));
+  return { matches, note: matches.length === 0 ? "Type /hunt in Claude Code to browse Facebook, OfferUp and more." : null };
+}
+
 /** Searches one site for the enabled hot parts, for listings from the last `hours` hours. */
 export async function huntSite(supabase: SupabaseClient, site: HuntSite, hours: number, batch = 0): Promise<HuntResult> {
   const { data, error } = await supabase
@@ -219,5 +243,7 @@ export async function huntSite(supabase: SupabaseClient, site: HuntSite, hours: 
       return huntPublicSurplus(parts, since, hours, batch);
     case "saved":
       return huntSaved(supabase, parts, since);
+    case "finds":
+      return huntFinds(supabase, since);
   }
 }

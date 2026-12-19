@@ -105,8 +105,18 @@ customers.
     the part number is in it.
   - **Already in the app**: the Hot parts search over alert emails (Craigslist, GovDeals, eBay) and saved forum
     posts, limited to the period.
+  - **Found by /hunt** (migration 0019, the `hunt_finds` table): listings saved by the `/hunt` command below,
+    listed in the period (or found in it, when the site gave no date).
   - Not searched live: GovDeals and AllSurplus (their search pages load results behind bot-protection scripts;
     their email alerts still come in), Craigslist (no automated access; its emails come in), Facebook and OfferUp.
+- **/hunt command** (Claude Code, `.claude/skills/hunt/SKILL.md`): typing `/hunt 48h facebook,offerup` has Claude
+  browse those sites in Isaac's own Chrome (Claude in Chrome, his own sign-ins) at a person's pace, at most 16
+  searches per site, for the favorite part numbers and a short list of search words, and read the listings it
+  opens against every hot part. Finds are saved with `node scripts/hunt.mjs save <file>` (server key from
+  `.env.local`, eBay Watcher account only) and show on the Hunt tab under "Found by /hunt".
+  `node scripts/hunt.mjs parts` prints what it looks for. It never signs in, messages sellers or buys, and stops
+  a site at any login wall, CAPTCHA or block page. Facebook bans automated browsing and limits accounts that act
+  like bots, so it stays slow and small; nothing reads Facebook from the server.
 
 ## First-time setup
 
