@@ -15,6 +15,7 @@ const tabs = [
   { href: "/ebay/forums", label: "Forums", key: "forums" },
   { href: "/ebay/alerts", label: "Alerts", key: "alerts" },
   { href: "/ebay/parts", label: "Hot parts", key: "parts" },
+  { href: "/ebay/hunt", label: "Hunt", key: "hunt" },
   { href: "/ebay/saved", label: "Saved", key: "saved" },
   { href: "/ebay/ignored", label: "Ignored", key: "ignored" },
   { href: "/ebay/ignore", label: "Ignore words", key: "ignore" },

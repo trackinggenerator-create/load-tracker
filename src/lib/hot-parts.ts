@@ -140,14 +140,13 @@ const MAX_ROWS = 20_000;
  * Every row of one source that might mention a part, read page by page. One page isn't enough: a broad part
  * such as "Dell" can fill 1,000 rows on its own and push every other part's listings off the end.
  */
-async function readSource(supabase: SupabaseClient, s: Source, parts: HotPart[]): Promise<Record<string, unknown>[] | null> {
+async function readSource(supabase: SupabaseClient, s: Source, parts: HotPart[], since?: Date): Promise<Record<string, unknown>[] | null> {
   const filter = orFilter(parts, s.cols, s.tagCol);
   const rows: Record<string, unknown>[] = [];
   for (let from = 0; from < MAX_ROWS; from += PAGE) {
-    const { data, error } = await supabase
-      .from(s.table)
-      .select(s.select)
-      .or(filter)
+    let query = supabase.from(s.table).select(s.select).or(filter);
+    if (since) query = query.gte(s.dateCol, since.toISOString());
+    const { data, error } = await query
       .order(s.dateCol, { ascending: false, nullsFirst: false })
       .order(s.keyCol)
       .range(from, from + PAGE - 1);
@@ -158,10 +157,10 @@ async function readSource(supabase: SupabaseClient, s: Source, parts: HotPart[])
   return rows;
 }
 
-/** Every listing in every source that mentions one of these parts, newest first. */
-export async function findHotMatches(supabase: SupabaseClient, parts: HotPart[]): Promise<{ matches: HotMatch[]; failed: number }> {
+/** Every listing in every source that mentions one of these parts, newest first; with `since`, only those dated since then. */
+export async function findHotMatches(supabase: SupabaseClient, parts: HotPart[], since?: Date): Promise<{ matches: HotMatch[]; failed: number }> {
   if (parts.length === 0) return { matches: [], failed: 0 };
-  const results = await Promise.all(sources.map((s) => readSource(supabase, s, parts)));
+  const results = await Promise.all(sources.map((s) => readSource(supabase, s, parts, since)));
   const byKey = new Map<string, HotMatch>();
   let failed = 0;
   results.forEach((rows, i) => {

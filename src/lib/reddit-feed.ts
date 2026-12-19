@@ -137,15 +137,15 @@ const MAX_PAGES = 3;
 
 /**
  * New posts from each sale subreddit since `since` (or the newest 300 on a first check), with the focus
- * words each names. `fetched` counts every post read, kept or not.
+ * words each names. `fetched` counts every post read, kept or not. `maxPages` (pages of 100) caps each subreddit.
  */
-export async function fetchRedditPosts(since: Date | null): Promise<{ fetched: number; posts: (ForumPost & { focus: string[] })[] }> {
+export async function fetchRedditPosts(since: Date | null, maxPages = MAX_PAGES): Promise<{ fetched: number; posts: (ForumPost & { focus: string[] })[] }> {
   const auth = await accessToken();
   const byId = new Map<string, ForumPost & { focus: string[] }>();
   let fetched = 0;
   for (const sub of redditSubs) {
     let after: string | null = null;
-    for (let page = 0; page < MAX_PAGES; page++) {
+    for (let page = 0; page < maxPages; page++) {
       const url = `https://oauth.reddit.com/r/${sub}/new?limit=100&raw_json=1${after ? `&after=${after}` : ""}`;
       const res = await fetch(url, {
         headers: { Authorization: `Bearer ${auth}`, "User-Agent": userAgent() },

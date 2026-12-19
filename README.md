@@ -87,6 +87,26 @@ customers.
   `ebay:<item>`), so a listing shows the same on every tab, and they keep a copy of the title, link and price,
   so saved listings outlast the 90-day cleanup. Cards are wrapped in `MarkableCard`
   (`src/components/markable-card.tsx`), which updates straight away and saves in the background.
+- **Hunt tab** (`/ebay/hunt`, `src/lib/hunt.ts`, `POST /api/hunt`): on request only, searches the sites you tick
+  for every enabled hot part listed in the last 24 hours, 48 hours, 3 days, 7 days or a custom number of hours
+  (1 to 168). The browser asks for each site separately, so listings appear as each site finishes; results
+  aren't saved, only marked (opened, saved, ignored) like everywhere else, and ignored listings stay hidden.
+  The tab remembers the last period and sites on each device.
+  - **eBay**: the official Browse API (`src/lib/ebay-api.ts`), newest first, one search per part, dated by
+    `itemCreationDate`. Needs an app's production keys from developer.ebay.com as `EBAY_CLIENT_ID` and
+    `EBAY_CLIENT_SECRET` (server only); until they're set, eBay is greyed out. A long part number (8+ letters and
+    digits) that eBay finds only in the item details still counts.
+  - **Reddit** (r/homelabsales, r/hardwareswap): the same official API as the Forums tab, reading new posts back
+    to the start of the period (at most 15 pages of 100 per subreddit).
+  - **ServeTheHome**: its For Sale RSS feed, which only holds the newest threads.
+  - **Public Surplus** (`src/lib/public-surplus.ts`): its public search pages, which also search descriptions and
+    can limit to auctions started in the last hour, day, 2 days or week. The part list is searched in 3 requests,
+    3 searches at a time; each auction found is opened (up to 30 per request) to read its start date and confirm
+    the part number is in it.
+  - **Already in the app**: the Hot parts search over alert emails (Craigslist, GovDeals, eBay) and saved forum
+    posts, limited to the period.
+  - Not searched live: GovDeals and AllSurplus (their search pages load results behind bot-protection scripts;
+    their email alerts still come in), Craigslist (no automated access; its emails come in), Facebook and OfferUp.
 
 ## First-time setup
 
