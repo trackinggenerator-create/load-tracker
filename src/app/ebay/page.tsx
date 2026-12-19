@@ -6,6 +6,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { EbayShell } from "@/components/ebay-shell";
 import { TimeAgo } from "@/components/time-ago";
 import { ui } from "@/components/ui";
+import { ListingLinks } from "@/components/listing-links";
 
 export const metadata: Metadata = { title: "eBay listings" };
 
@@ -79,11 +80,7 @@ function ListingCard({ l }: { l: Listing }) {
             {l.emailed_at && <span className="rounded-full bg-surface-2 px-2.5 py-0.5 text-[12px] font-bold text-muted">Emailed</span>}
           </div>
         )}
-        <div className="pt-1">
-          <a href={l.url} target="_blank" rel="noopener noreferrer" className={`${ui.secondary} w-fit`}>
-            Open on eBay
-          </a>
-        </div>
+        <ListingLinks url={l.url} site={"eBay"} />
       </div>
     </li>
   );

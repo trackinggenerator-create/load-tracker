@@ -3,7 +3,7 @@ import { noMark, type Mark } from "@/lib/listing-marks";
 import { IgnoredBadge } from "./hidden-note";
 import { MarkableCard } from "./markable-card";
 import { TimeAgo } from "./time-ago";
-import { ui } from "./ui";
+import { ListingLinks } from "./listing-links";
 
 export type AlertRow = {
   source: AlertSource;
@@ -59,11 +59,7 @@ export function AlertListingCard({ l, ignored = null, mark = noMark }: { l: Aler
           ))}
         </div>
       )}
-      <div className="pt-1">
-        <a href={l.url} target="_blank" rel="noopener noreferrer" className={`${ui.secondary} w-fit`}>
-          Open on {site}
-        </a>
-      </div>
+      <ListingLinks url={l.url} site={site} />
     </MarkableCard>
   );
 }

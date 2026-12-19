@@ -4,6 +4,7 @@ import { loadMarkedListings, type MarkedListing } from "@/lib/listing-marks";
 import { MarkableCard } from "./markable-card";
 import { TimeAgo } from "./time-ago";
 import { ui } from "./ui";
+import { ListingLinks } from "./listing-links";
 
 function MarkedCard({ l, which }: { l: MarkedListing; which: "saved" | "ignored" }) {
   const price = l.price == null ? null : new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(Number(l.price));
@@ -34,11 +35,7 @@ function MarkedCard({ l, which }: { l: MarkedListing; which: "saved" | "ignored"
           {which === "saved" ? "Saved" : "Ignored"} <TimeAgo iso={when} />
         </p>
       )}
-      <div className="pt-1">
-        <a href={l.url} target="_blank" rel="noopener noreferrer" className={`${ui.secondary} w-fit`}>
-          Open on {l.site || "the site"}
-        </a>
-      </div>
+      <ListingLinks url={l.url} site={l.site || "the site"} />
     </MarkableCard>
   );
 }

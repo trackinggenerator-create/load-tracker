@@ -3,7 +3,7 @@ import { noMark, type Mark } from "@/lib/listing-marks";
 import { IgnoredBadge } from "./hidden-note";
 import { MarkableCard } from "./markable-card";
 import { TimeAgo } from "./time-ago";
-import { ui } from "./ui";
+import { ListingLinks } from "./listing-links";
 
 export type Post = {
   source: ForumSource;
@@ -68,11 +68,7 @@ export function PostCard({ p, ignored = null, mark = noMark }: { p: Post; ignore
           ))}
         </div>
       )}
-      <div className="pt-1">
-        <a href={p.url} target="_blank" rel="noopener noreferrer" className={`${ui.secondary} w-fit`}>
-          Open on {site}
-        </a>
-      </div>
+      <ListingLinks url={p.url} site={site} />
     </MarkableCard>
   );
 }

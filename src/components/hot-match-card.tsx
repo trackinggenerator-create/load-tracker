@@ -2,7 +2,7 @@ import type { HotMatch } from "@/lib/hot-parts";
 import type { Mark } from "@/lib/listing-marks";
 import { MarkableCard } from "./markable-card";
 import { TimeAgo } from "./time-ago";
-import { ui } from "./ui";
+import { ListingLinks } from "./listing-links";
 
 /** One listing with hot part numbers, on the Hot parts and Hunt tabs. */
 export function HotMatchCard({ m, mark }: { m: HotMatch; mark: Mark }) {
@@ -38,11 +38,7 @@ export function HotMatchCard({ m, mark }: { m: HotMatch; mark: Mark }) {
           </span>
         ))}
       </div>
-      <div className="pt-1">
-        <a href={m.url} target="_blank" rel="noopener noreferrer" className={`${ui.secondary} w-fit`}>
-          Open on {m.site}
-        </a>
-      </div>
+      <ListingLinks url={m.url} site={m.site} />
     </MarkableCard>
   );
 }
