@@ -241,7 +241,7 @@ export function govdealsSearchCounts(email: AlertEmail): AlertListing[] {
 
 /** Text without the link markers above or other control characters; on one line unless keepLines. */
 function clean(s: string, keepLines = false): string {
-  const t = s.replace(/\u0001\d*\u0002?/g, " ").replace(/[\u0000-\u0009\u000b-\u001f\u007f]+/g, " ");
+  const t = fixMojibake(s).replace(/\u0001\d*\u0002?/g, " ").replace(/[\u0000-\u0009\u000b-\u001f\u007f]+/g, " ");
   return (keepLines ? t : t.replace(/\s+/g, " ")).trim();
 }
 
@@ -347,4 +347,30 @@ export function withArea(location: string | null, area: string | null): string |
   if (!location) return area;
   const squash = (s: string) => s.toLowerCase().replace(/^near /, "").replace(/[^a-z]/g, "");
   return squash(location).includes(squash(area)) ? location : `${location} · ${area}`.slice(0, 80);
+}
+
+/** Windows-1252 characters for bytes 0x80–0x9F, so text decoded as Windows-1252 can be turned back into bytes. */
+const cp1252: Record<string, number> = {
+  "€": 0x80, "‚": 0x82, "ƒ": 0x83, "„": 0x84, "…": 0x85, "†": 0x86, "‡": 0x87, "ˆ": 0x88, "‰": 0x89, "Š": 0x8a,
+  "‹": 0x8b, "Œ": 0x8c, "Ž": 0x8e, "‘": 0x91, "’": 0x92, "“": 0x93, "”": 0x94, "•": 0x95, "–": 0x96, "—": 0x97,
+  "˜": 0x98, "™": 0x99, "š": 0x9a, "›": 0x9b, "œ": 0x9c, "ž": 0x9e, "Ÿ": 0x9f,
+};
+
+/**
+ * Repairs UTF-8 text that was read as Latin-1 or Windows-1252: Craigslist alert titles arrive with a dash as
+ * "â" plus two invisible characters, and "21.5”" as "21.5â" plus two. Each run of such characters is turned back
+ * into bytes and decoded as UTF-8; a run that isn't valid UTF-8 (real "café", "Señor") is left as it is.
+ */
+export function fixMojibake(s: string): string {
+  const pattern = /[\u00c2-\u00f4](?:[\u0080-\u00bf€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ]){1,3}/g;
+  if (!pattern.test(s)) return s;
+  const utf8 = new TextDecoder("utf-8", { fatal: true });
+  return s.replace(pattern, (run) => {
+    const bytes = Uint8Array.from([...run], (c) => cp1252[c] ?? c.charCodeAt(0));
+    try {
+      return utf8.decode(bytes);
+    } catch {
+      return run;
+    }
+  });
 }
