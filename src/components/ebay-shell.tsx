@@ -44,7 +44,8 @@ export function EbayShell({ active, children }: { active: (typeof tabs)[number][
         </div>
       </header>
       <main className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-4 py-5">
-        <nav aria-label="Sections" className="flex gap-4 overflow-x-auto overflow-y-hidden border-b border-line whitespace-nowrap sm:gap-6">
+        {/* Tabs wrap onto a second row rather than scrolling sideways; each underlines itself. */}
+        <nav aria-label="Sections" className="flex flex-wrap gap-x-4 border-b border-line sm:gap-x-6">
           {tabs.map((t) => {
             const on = t.key === active;
             return (
@@ -52,7 +53,7 @@ export function EbayShell({ active, children }: { active: (typeof tabs)[number][
                 key={t.key}
                 href={t.href}
                 aria-current={on ? "page" : undefined}
-                className={`-mb-px flex min-h-12 flex-none items-center border-b-[3px] text-[15px] font-black no-underline sm:text-[20px] ${
+                className={`-mb-px flex min-h-11 flex-none items-center border-b-[3px] text-[15px] font-black whitespace-nowrap no-underline sm:text-[20px] ${
                   on ? "border-accent text-fg" : "border-transparent text-muted hover:text-fg"
                 }`}
               >
