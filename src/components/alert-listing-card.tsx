@@ -1,4 +1,4 @@
-import { alertSources, type AlertSource } from "@/lib/alert-email";
+import { sourceNames, type ListingSource } from "@/lib/alert-email";
 import { noMark, type Mark } from "@/lib/listing-marks";
 import { IgnoredBadge } from "./hidden-note";
 import { MarkableCard } from "./markable-card";
@@ -6,7 +6,7 @@ import { TimeAgo } from "./time-ago";
 import { ListingLinks } from "./listing-links";
 
 export type AlertRow = {
-  source: AlertSource;
+  source: ListingSource;
   item_id: string;
   title: string;
   url: string;
@@ -21,9 +21,9 @@ export type AlertRow = {
 /** The key an alert listing is marked (opened, saved, ignored) under; the Hot parts tab uses the same one. */
 export const alertKey = (l: Pick<AlertRow, "source" | "item_id">) => `alert:${l.source}:${l.item_id}`;
 
-/** One listing from a GovDeals, Craigslist or eBay alert email, on the Alerts tab. */
+/** One listing on the Alerts tab: from a GovDeals, Craigslist or eBay alert email, or Mercado Libre's API. */
 export function AlertListingCard({ l, ignored = null, mark = noMark }: { l: AlertRow; ignored?: string | null; mark?: Mark }) {
-  const site = alertSources[l.source]?.name ?? "the site";
+  const site = sourceNames[l.source] ?? "the site";
   const price = l.price == null ? null : new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(l.price);
   return (
     <MarkableCard

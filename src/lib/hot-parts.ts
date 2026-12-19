@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { alertSources, type AlertSource } from "@/lib/alert-email";
+import { sourceNames, type ListingSource } from "@/lib/alert-email";
 import { forumSources, normalizePart, type ForumSource } from "@/lib/forum-feed";
 
 /** A watched part number, as stored in ebay_part_numbers. */
@@ -98,7 +98,7 @@ const sources: Source[] = [
       if (found.length === 0) return null;
       return {
         key: `alert:${r.source}:${r.item_id}`,
-        site: alertSources[r.source as AlertSource]?.name ?? String(r.source),
+        site: sourceNames[r.source as ListingSource] ?? String(r.source),
         title: String(r.title),
         url: String(r.url),
         price: num(r.price),

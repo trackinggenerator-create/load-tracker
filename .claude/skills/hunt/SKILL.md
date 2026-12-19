@@ -15,7 +15,8 @@ Surplus; this command is for sites with no API, Facebook Marketplace above all.
 
 - **Period**: the first argument that looks like `24h`, `48h`, `3d`, `7d` or `<n>h` (at most 7 days). Default 48h.
 - **Sites**: any of `facebook`, `offerup`, `reddit`, `ebay`, or another site Isaac names. Default: `facebook,offerup`.
-  Not Craigslist: its alert emails already come in, and it bans automated browsing.
+  Not Craigslist: its alert emails already come in, and it bans automated browsing. Not Mercado Libre: its
+  robots.txt shuts out AI agents (the Alerts tab gets it through the official API instead).
 - Tell Isaac in one line what you're about to search (period and sites), then start.
 
 ## 2. Load what to look for

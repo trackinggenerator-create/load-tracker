@@ -6,6 +6,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { alertSources, parseAlertEmail, type AlertListing } from "@/lib/alert-email";
 import { matchCutParts, matchParts } from "@/lib/forum-feed";
+import { checkMercadoLibre } from "@/lib/mercadolibre-alerts";
 
 /** Opening the page reads Gmail at most this often; "Check now" at most once a minute. */
 const EVERY_MS = 15 * 60_000;
@@ -231,9 +232,11 @@ export async function refreshAlertInboxesOnSchedule(): Promise<{ accounts: numbe
   let new_listings = 0;
   const errors: string[] = [];
   for (const ownerId of ebay) {
-    const s = await runCheck({ db, ownerId }, SCHEDULED_MS);
-    new_listings += s.new_listings;
+    // Gmail and Mercado Libre at the same time, so together they stay inside the 60-second limit.
+    const [s, ml] = await Promise.all([runCheck({ db, ownerId }, SCHEDULED_MS), checkMercadoLibre(db, ownerId)]);
+    new_listings += s.new_listings + ml.new_listings;
     if (!s.ok && s.error) errors.push(s.error);
+    if (ml.error) errors.push(`Mercado Libre: ${ml.error}`);
   }
   return { accounts: ebay.length, new_listings, errors };
 }

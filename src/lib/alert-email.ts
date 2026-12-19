@@ -13,6 +13,16 @@ export const alertSources: Record<AlertSource, { name: string; domain: string }>
   ebay: { name: "eBay", domain: "ebay.com" },
 };
 
+/** Every source on the Alerts tab: the alert emails above, and Mercado Libre, searched through its API. */
+export type ListingSource = AlertSource | "mercadolibre";
+
+export const sourceNames: Record<ListingSource, string> = {
+  govdeals: "GovDeals",
+  craigslist: "Craigslist",
+  ebay: "eBay",
+  mercadolibre: "Mercado Libre",
+};
+
 export type AlertEmail = {
   from: string;
   subject: string;

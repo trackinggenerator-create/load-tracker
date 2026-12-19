@@ -40,6 +40,21 @@ function Setup() {
   );
 }
 
+type MlCheck = { checked_at: string; ok: boolean; error: string | null; new_listings: number } | null;
+
+/** When Mercado Libre was last searched, once the scheduled check has searched it. */
+function MercadoLibreStatus({ check }: { check: MlCheck }) {
+  if (!check) return null;
+  return check.ok ? (
+    <p className="text-[13px] text-muted">
+      Mercado Libre: searched <TimeAgo iso={check.checked_at} />
+      {check.new_listings > 0 ? ` · ${check.new_listings} new` : ""} (about once an hour)
+    </p>
+  ) : (
+    <p className={ui.alert}>Couldn&apos;t search Mercado Libre on the last check: {check.error ?? "unknown error"}.</p>
+  );
+}
+
 function Status({ inbox }: { inbox: InboxStatus }) {
   return (
     <div className="flex flex-col gap-2">
@@ -69,7 +84,8 @@ async function AlertList({ searchParams }: { searchParams: Promise<Record<string
   await requireUser("ebay");
   const inbox = await refreshAlertInbox();
   const { show, hidden, q, sort: sortParam } = await searchParams;
-  const view = show === "govdeals" || show === "craigslist" || show === "ebay" || show === "parts" ? show : "all";
+  const view =
+    show === "govdeals" || show === "craigslist" || show === "ebay" || show === "mercadolibre" || show === "parts" ? show : "all";
   const showHidden = hidden === "1";
   const words = searchWords(q);
   const searchText = words.join(" ");
@@ -83,13 +99,15 @@ async function AlertList({ searchParams }: { searchParams: Promise<Record<string
   query = (sort === "price" ? query.order("price", { ascending: false, nullsFirst: false }) : query)
     .order("emailed_at", { ascending: false, nullsFirst: false })
     .limit(400);
-  if (view === "govdeals" || view === "craigslist" || view === "ebay") query = query.eq("source", view);
+  if (view === "govdeals" || view === "craigslist" || view === "ebay" || view === "mercadolibre") query = query.eq("source", view);
   if (view === "parts") query = query.neq("matched_parts", "{}");
   for (const w of words) query = query.or(wordFilter(w, ["title", "location"]));
-  const [{ data, error }, { data: ignore }, ignoredListings] = await Promise.all([
+  const [{ data, error }, { data: ignore }, ignoredListings, { data: ml }] = await Promise.all([
     query.returns<AlertRow[]>(),
     supabase.from("ignore_words").select("word"),
     ignoredKeys(supabase),
+    // Missing until migration 0020 is run; then there's simply no Mercado Libre line.
+    supabase.from("mercadolibre_checks").select("checked_at, ok, error, new_listings").maybeSingle<NonNullable<MlCheck>>(),
   ]);
   // Listings ignored one by one (the eye button) are left out; they're on the Ignored tab.
   const kept = (data ?? []).filter((r) => !ignoredListings.has(alertKey(r)));
@@ -121,6 +139,7 @@ async function AlertList({ searchParams }: { searchParams: Promise<Record<string
   return (
     <>
       {inbox.configured ? <Status inbox={inbox} /> : <Setup />}
+      <MercadoLibreStatus check={ml ?? null} />
       <SearchBox
         path="/ebay/alerts"
         q={searchText}
@@ -128,11 +147,12 @@ async function AlertList({ searchParams }: { searchParams: Promise<Record<string
         clearHref={href({ show: showParam, hidden: showHidden, q: "" })}
         placeholder="Search titles and cities"
       />
-      <div className="flex gap-2 overflow-x-auto">
+      <div className="flex flex-wrap gap-2">
         {filter("All", href({ hidden: showHidden }), view === "all")}
         {filter("GovDeals", href({ show: "govdeals", hidden: showHidden }), view === "govdeals")}
         {filter("Craigslist", href({ show: "craigslist", hidden: showHidden }), view === "craigslist")}
         {filter("eBay", href({ show: "ebay", hidden: showHidden }), view === "ebay")}
+        {filter("Mercado Libre", href({ show: "mercadolibre", hidden: showHidden }), view === "mercadolibre")}
         {filter("Part numbers", href({ show: "parts", hidden: showHidden }), view === "parts")}
       </div>
       <SortLinks
@@ -173,8 +193,9 @@ export default function AlertsPage({ searchParams }: PageProps<"/ebay/alerts">) 
   return (
     <EbayShell active="alerts">
       <p className="text-[14px] text-muted">
-        Listings from the GovDeals, Craigslist and eBay alert emails sent to the watcher&apos;s Gmail, newest first. The inbox is read
-        when you open this page, at most every 15 minutes.
+        Listings from the GovDeals, Craigslist and eBay alert emails sent to the watcher&apos;s Gmail, and from Mercado Libre México,
+        newest first. The inbox is read when you open this page, at most every 15 minutes; Mercado Libre is searched for your hot parts
+        about once an hour.
       </p>
       <Suspense fallback={<p className="text-[14px] text-muted">Reading the alerts inbox…</p>}>
         <AlertList searchParams={searchParams} />

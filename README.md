@@ -67,6 +67,15 @@ customers.
   use are listed in `docs/craigslist-searches.md`.
   Emails it can't read are counted on the page and logged with their subject (Vercel > Logs). Sites with
   no API or email alerts (Facebook Marketplace, OfferUp) aren't read: no scraping.
+  **Mercado Libre México** (migration 0020, `src/lib/mercadolibre-alerts.ts` and `src/lib/mercadolibre-api.ts`)
+  sends no alert emails, so the same 10-minute scheduled check also searches it through the official API, at
+  most once an hour, alongside Gmail. Needs an app made at developers.mercadolibre.com.mx as
+  `MERCADOLIBRE_CLIENT_ID` and `MERCADOLIBRE_CLIENT_SECRET` (server only). Each enabled hot part is searched
+  (Mercado Libre can't sort by newest, so its 50 most relevant listings); matches not seen before are looked up
+  for their creation date, and those from the last 7 days are saved as `source = 'mercadolibre'`, dated by
+  creation. Prices are in pesos, so they show in the alert-name line ("MX$4,500 · Mercado Libre search …")
+  and the dollar price stays empty. The last search's time and any error show above the list
+  (`mercadolibre_checks`). Its website isn't read: robots.txt shuts out AI agents.
 - **Search** on the Alerts and Forums tabs (`?q=`, `src/lib/listing-search.ts`): every word must appear in the
   title, location, or the alert name (Alerts) or post text (Forums). Craigslist listings name the city of the
   saved search they came from ("Northwest · Dallas"), read from the alert email's link to that search.
