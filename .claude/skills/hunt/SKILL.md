@@ -34,11 +34,15 @@ whichever you use before the first step.
 Pace it like a person: one search at a time, a few seconds between searches, read result pages as text rather
 than screenshots where you can, and open a listing only when its card looks like a match (at most 25 per site).
 
-- **Facebook Marketplace**: `https://www.facebook.com/marketplace/dallas/search?query=<words>&daysSinceListed=<1 or 7>&sortBy=creation_time_descend&exact=false`
-  (`1` for a 24-hour period, else `7`; the radius is the account's own setting). Cards show title, price and
-  town but no date: open likely matches and read "Listed N hours/days ago" to check they're inside the period.
-- **OfferUp**: `https://offerup.com/search?q=<words>`, then sort by newest using the page's own sort control.
-  Listing pages say when they were posted.
+- **Facebook Marketplace**: `https://www.facebook.com/marketplace/dallas/search?query=<words>&daysSinceListed=<1 or 7>&exact=false`
+  (`1` for a 24-hour period, else `7`; the radius is the account's own setting). Don't add
+  `sortBy=creation_time_descend`: with it Facebook ignores the words and lists everything new. Results are padded
+  with unrelated items, so read the card titles and keep only real matches. Cards show title, price and town;
+  "Just listed" means very recent, otherwise open likely matches for a date (not always shown). "Partner
+  listing" cards are eBay listings shown on Marketplace: keep them, but say they're eBay.
+- **OfferUp**: `https://offerup.com/search?q=<words>&sort=-posted` (newest first). It searches around the
+  account's own location (in Dec 2026 that was Edison, NJ, not Dallas; tell Isaac, don't change it). Its web
+  pages show no posted date, so save OfferUp finds with `listed_at` null and say so.
 - **Reddit**: `https://www.reddit.com/r/homelabsales+hardwareswap/search/?q=<words>&restrict_sr=1&sort=new&t=week`
   (`t=day` for 24 hours).
 - **eBay**: `https://www.ebay.com/sch/i.html?_nkw=<words>&_sop=10` (newest first). Only if asked: the Hunt tab
